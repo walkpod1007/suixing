@@ -97,7 +97,7 @@ footer a{white-space:nowrap}.downloads{display:flex;align-items:center;gap:20px}
    <div class="stepTop"><h2>練習順序</h2><button id="restart">↻　重來</button></div>
    <p>點任何一句，直接跳到可以開口的時刻。</p>
    <div class="steps">
-    <button data-step="0" aria-current="step"><span class="num">01</span><span><small>先說「日本」，停兩秒</small><strong>日本有下雪嗎？</strong></span></button>
+    <button data-step="0" aria-current="step"><span class="num">01</span><span><small>先說「日本」，停四秒</small><strong>日本有下雪嗎？</strong></span></button>
     <button data-step="1"><span class="num">02</span><span><small>看見「● 請說」就能追問</small><strong>不是啦，我是說現在。</strong></span></button>
     <button data-step="2"><span class="num">03</span><span><small>等三頁回答翻完</small><strong>札幌。下雪時能去哪裡散步？</strong></span></button>
     <button data-step="3"><span class="num">04</span><span><small>停下來，轉回去看原句</small><strong>結束對話</strong></span></button>
@@ -156,17 +156,17 @@ function cue(s){
   if(s.arm)return ['準備中','看見「● 請說」再開口','上一題的答案會留在鏡片上。底部的提示亮起，就可以問下一句。'];
   if(s.mode===2){
     if(s.ready)return [s.stage?'直接續問':'第一句','● 請說　'+s.quote,
-      s.auto?(s.stage?'接著問，不必再雙擊。這一頁會自動帶入上面這句。':'這一題會先說「日本」，等兩秒，再補「有下雪嗎？」。'):
-        (s.stage?'按「帶入這一句」模擬說話。也可以靜候 15 秒，觀察它自動暫停。':'按「帶入這一句」開始。這一題會分成兩段，中間停兩秒。')];
+      s.auto?(s.stage?'接著問，不必再雙擊。這一頁會自動帶入上面這句。':'這一題會先說「日本」，等四秒，再補「有下雪嗎？」。'):
+        (s.stage?'按「帶入這一句」模擬說話。也可以靜候 25 秒，觀察它自動暫停。':'按「帶入這一句」開始。這一題會分成兩段，中間停四秒。')];
     if(s.heard)return ['模擬聽寫','● 正在聽','聽寫尚未結束。此時單擊會取消這句話。'];
     if(s.gapUntil&&s.pieces&&!s.settle)return ['等待補充','● 接著說　還是同一題',
-      !s.stage&&s.pieces===1?'右下短線倒數約 3 秒。等短線出現後補上「有下雪嗎？」，兩段就會合成一題。':'說完不用再按。短線走完會自動送出，想早點送出可以再雙擊。'];
+      !s.stage&&s.pieces===1?'右下短線倒數約 6 秒。等短線出現後補上「有下雪嗎？」，兩段就會合成一題。':'說完不用再按。短線走完會自動送出，想早點送出可以再雙擊。'];
     return ['整理原句','先看自己剛剛說了什麼','下一步顯示整句原文，回答會另外分頁。'];
   }
   if(s.reading===1||s.mode===4)return ['顯示原句','自己的話在這裡','原句保留在前一頁，之後可以轉回來看。這裡用固定範例模擬手機回覆。'];
   if(s.reading===2)return ['回答中','文字先出現，還不用搶著說','等完整回答結束才會開始下一次收音。'];
   if(!s.chain&&s.current<s.answer&&s.current)return ['回看原句','已停止接話，方便閱讀','單擊就能回到第一頁回答。要再提問，請雙擊。'];
-  if(!s.chain)return ['已暫停','想繼續時再雙擊','單擊、轉動表冠或續聽時安靜約 15 秒，都會暫停自動接話。'];
+  if(!s.chain)return ['已暫停','想繼續時再雙擊','單擊、轉動表冠或續聽時安靜約 25 秒，都會暫停自動接話。'];
   if(s.total>s.current&&s.current>=s.answer)return ['自動翻頁','回答第 '+(s.current-s.answer+1)+' 頁，讀完再接話','長回答約每 7.6 秒換一頁。想停下來讀，轉一下表冠。此時不會自動續聽。'];
   return ['回答完成','先看完回答，再等「● 請說」','看到「即將續聽」時，還要稍等一下。等到「請說」才是下一句。'];
 }
