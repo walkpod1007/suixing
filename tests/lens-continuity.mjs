@@ -5,17 +5,26 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {app,field,fixture} from './lens-harness.mjs';
 
-assert(field && app.id === 'dev.fixture.field','Use --field for 隨行 #7');
+assert(field && app.id === 'dev.fixture.field','Use --field for the full-screen lens app');
 const [, , flag, path, count]=process.argv;
 assert.equal(flag,'--field');
 assert(/^\d+$/.test(count) && Number(count)>0 && Number(count)<=2000);
 const [header,...entries]=readFileSync(path,'utf8').replace(/^\uFEFF/,'').trim().split(/\r?\n/);
 assert.equal(header,'"round","type","elapsedMs","afterSendMs","readback","stream","pssKb","permits"');
 assert.equal(entries.length,Number(count));
+// Enforce the same event and timing order as continuity-report.py, even
+// when a developer has only Node installed and runs the offline replay.
+let elapsed=0;
 const timeRows=entries.map((line,i)=>{
   const m=/^"(\d+)","(first|follow|card|title|pause|midnight)","(\d+)","(\d+)","(True|False)","(True|False)","(\d+)","(\d+)"$/.exec(line);
   assert(m && +m[1]===i+1 && +m[8]===i+1 && +m[4]>=1 && +m[4]<=83000,'Unexpected metrics record '+(i+1));
-  return {turn:i+1,type:m[2],delay:+m[4],partial:m[6]==='True'};
+  const turn=i+1,type=m[2],end=Number(m[3]),delay=Number(m[4]);
+  const expected=turn===1?'first':turn%29===0?'title':turn%13===0?'card':turn%7===0?'pause':'follow';
+  assert(type===expected || (turn>1 && type==='midnight'), 'Unexpected scenario at turn '+turn);
+  assert.equal(m[5]==='True',turn%11===0 && type!=='midnight','Restore mismatch at turn '+turn);
+  assert(Number.isSafeInteger(end) && end-elapsed>=delay,'Invalid completion time at turn '+turn);
+  elapsed=end;
+  return {turn,type,delay,partial:m[6]==='True'};
 });
 
 const lens=fixture();

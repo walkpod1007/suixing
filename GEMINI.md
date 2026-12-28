@@ -20,9 +20,13 @@
 node tools/check-handoff.mjs
 ```
 
-涵蓋 field、舊 talk、導航和字幕。720 輪為既有模擬計時重播。另有 JDK 21 時，可設定 `JAVA_HOME`，把 [phone-suite.json](tests/phone-suite.json) 指定的 org.json JAR 放在工作樹外，再加上 `--phone` 與該檔路徑。執行前會核對 SHA-256。這個模式會在本機回環位址測試通訊與語句辨識，不會呼叫雲端模型。
+涵蓋 field、舊 talk、導航和字幕。會檢查全螢幕的 480 組語句停頓，並各自重播 [beta.3](tests/emulator/beta-40.csv) 和 [舊版](tests/emulator/release-36.csv) 的 720 輪合成測試計時。兩份資料各自開始一次對話。另有 JDK 21 時，可設定 `JAVA_HOME`，把 [phone-suite.json](tests/phone-suite.json) 指定的 org.json JAR 放在工作樹外，再加上 `--phone` 與該檔路徑。執行前會核對 SHA-256。這個模式會在本機回環位址測試通訊與語句辨識，不會呼叫雲端模型。
 
-Android 另見 [開發與驗證](docs/development.md)。先在無帳號的測試 AVD 跑 `-RecoveryOnly`、`-VoiceOnly` 和 `-NavigationOnly`，每次選一組。完整回歸可加 `-SlowCard`。測試包使用假的 Gemini、位置及音訊來源，只適用測試模擬器。
+Android 另見 [開發與驗證](docs/development.md)。先在無帳號的測試 AVD 跑 `-RecoveryOnly`、`-VoiceOnly` 和 `-NavigationOnly`，每次選一組。若要在同一對話接連測 24 次切換，請用 `-RecoveryOnly -RecoveryRepeats 6`。恢復測試也涵蓋九天的合成資料、七天到期與換串。完整回歸可加 `-SlowCard`。測試包使用假的 Gemini、位置及音訊來源，只適用測試模擬器。
+
+## 這次測過什麼
+
+可先看 [beta.3 模擬驗收紀錄](docs/qa-beta3.md)。Android 程式碼以 `0bb7380` 為準。這次只補上測試與文件，尚未在實際 Pixel 和 RayNeo 上驗收 beta.3。
 
 ## 下一個最有用的驗收
 

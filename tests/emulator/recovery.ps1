@@ -1,15 +1,7 @@
 # This script is sourced only from run.ps1 on the isolated Gemini fixture.
 if(!$RecoveryOnly -or !$GeminiOnly){throw 'Use run.ps1 -RecoveryOnly'}
 . "$PSScriptRoot\spoken-common.ps1"
-function Test-ConversationRecovery {
-  $snow='日本有下雪嗎？'
-  $later='我是說現在。'
-  $same='同一個對話，問的是日本目前有沒有下雪。'
-  $first=Invoke-FieldDemo $snow
-  Assert-FieldTest ($first -ceq '日本有些地區冬季會下雪。') 'start a synthetic daily thread'
-  $original=Read-FieldGemini
-  Assert-FieldTest ($original -match 'submitted=1 returned=1' -and $original -match 'saved=1 ') 'first receipt archived once'
-
+function Test-InterruptedDraft {
   # Navigation inside an activity need not change the window ID. After the
   # editor has been filled, switch the last user row before the Send click.
   Send-FixtureAction 'swap_on_input'
@@ -37,6 +29,22 @@ function Test-ConversationRecovery {
   Send-FixtureAction 'restore_window'
   Assert-FieldTest ((Invoke-FieldDemo '不要蓋掉草稿。') -match '未傳送的內容' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'a pending draft stays under user control'
   Send-FixtureAction 'drop_draft'
+}
+function Test-ConversationRecovery {
+  $snow='日本有下雪嗎？'
+  $later='我是說現在。'
+  $same='同一個對話，問的是日本目前有沒有下雪。'
+  $first=Invoke-FieldDemo $snow
+  Assert-FieldTest ($first -ceq '日本有些地區冬季會下雪。') 'start a synthetic daily thread'
+  $original=Read-FieldGemini
+  Assert-FieldTest ($original -match 'submitted=1 returned=1' -and $original -match 'saved=1 ') 'first receipt archived once'
+
+  # Reuse one thread and one saved receipt across all four interruptions.
+  # Do not rebuild, relaunch or clear the mock chat between repetitions.
+  for($trial=1;$trial -le $RecoveryRepeats;$trial++){
+    Write-Host "Interruption group $trial of $RecoveryRepeats"
+    Test-InterruptedDraft
+  }
   Send-FixtureAction 'refuse_send'
   $refused=Invoke-FieldDemo '模擬 Android 拒絕傳送。'
   $afterRefusal=Read-FieldGemini
@@ -45,6 +53,11 @@ function Test-ConversationRecovery {
   Send-FixtureAction 'drop_draft'
   Assert-FieldTest ((Invoke-FieldDemo '繼續剛才的話題' 'listen') -match '請說' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'the resume cue never creates a Gemini turn'
   Assert-FieldTest ((Invoke-FieldDemo $later) -ceq $same) 'the original receipt still permits a follow-up'
+
+  if($RecoveryRepeats -gt 1){
+    $result=Read-FieldGemini
+    Assert-FieldTest ($result -match 'submitted=2 returned=2 ' -and $result -match 'saved=2 ') "only two requested turns despite $($RecoveryRepeats*4) interruptions ($result)"
+  }
 
   # The next submit is accepted, then the foreground app changes before
   # the prompt is mounted. Recover its receipt, never retry the question.
@@ -89,5 +102,7 @@ function Test-ConversationRecovery {
   $spoken=Invoke-FieldDemo '請用文字說明。' 'listen'
   Assert-FieldTest ($spoken -ceq '剛才的圖卡顯示札幌有雪。') 'ask for a text explanation after reopening a card-only conversation'
   Assert-FieldTest ((Read-FieldEndpoint 'history_count') -match 'value=1\b' -and (Read-FieldGemini) -match 'submitted=11 ') 'the user requested a single new explanation'
+  $window=Read-FieldEndpoint 'history_window'
+  Assert-FieldTest ($window -match 'value=window_verified') "nine dates, exact seven-day expiry, page order, phone-only entries and fresh start ($window)"
 }
 try{Test-ConversationRecovery}finally{$null=Read-FieldEndpoint 'history_wipe'}

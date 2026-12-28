@@ -34,7 +34,10 @@ test('talk-lens.mjs', '--field');
 test('talk-lens.mjs');
 test('lens.mjs');
 test('caption.mjs');
-test('lens-continuity.mjs', '--field', 'tests/emulator/release-36.csv', '720');
+for (const trace of ['beta-40.csv', 'release-36.csv']) {
+  console.log('Replaying ' + trace + ' with a fresh lens session.');
+  test('lens-continuity.mjs', '--field', 'tests/emulator/' + trace, '720');
+}
 
 if (jar) {
   const javaTool = tool => process.env.JAVA_HOME
@@ -63,4 +66,4 @@ if (jar) {
   }
 }
 console.log(jar ? '\nLens and JVM checks passed.' : '\nLens checks passed. JVM checks skipped. ' + usage);
-console.log('The 720 turns replay a previous synthetic timing file. No real account, device or live route was used.');
+console.log('Replayed two synthetic 720-turn timing files independently. No real account, device or live route was used.');

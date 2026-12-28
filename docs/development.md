@@ -46,7 +46,7 @@ $Options = @{
 
 ## 可以重跑的測試
 
-若只要確認接手的版本是否可用，先在根目錄跑 `node tools/check-handoff.mjs`。這條指令只需 Node.js，會以舊版虛構資料重播鏡片邏輯。已備好 JDK 與快取的 org.json 時，執行 `node tools/check-handoff.mjs --phone /path/to/json.jar` 可額外驗證手機純 Java 邏輯、版面與傳輸。依 [phone-suite.json](../tests/phone-suite.json) 的版本和雜湊核對依賴。這些測試不會安裝 APK，也不會開啟 ADB。
+若只要確認接手的版本是否可用，先在根目錄跑 `node tools/check-handoff.mjs`。這條指令只需 Node.js，會以兩個測試版本的合成紀錄重播鏡片邏輯，並掃過全螢幕六秒內的多種停頓。已備好 JDK 與快取的 org.json 時，執行 `node tools/check-handoff.mjs --phone /path/to/json.jar` 可額外驗證手機純 Java 邏輯、版面與傳輸。依 [phone-suite.json](../tests/phone-suite.json) 的版本和雜湊核對依賴。這些測試不會安裝 APK，也不會開啟 ADB。
 
 在上述 PowerShell 環境中執行。手機測試會抓取核對過校驗碼的測試用 JSON 套件。語音與網路回覆使用測試資料。翻譯詞表核對需要先建置 APK。
 
@@ -59,10 +59,12 @@ node tests/lens.mjs
 node tests/caption.mjs
 node tests/wire-interop.mjs $Jdk $Tmp
 node tests/lens-continuity.mjs --field tests/emulator/release-36.csv 720
+node tests/lens-continuity.mjs --field tests/emulator/beta-40.csv 720
+python tests/emulator/continuity-report.py tests/emulator/beta-40.csv --turns 720
 python tests/optics.py
 ```
 
-`release-36.csv` 只含先前測試版的 720 回合計時、記憶體與狀態量測。此處用它離線重播小程式邏輯。它不是 720 次正式 Gemini 或真人收音。光學測試核對已保存的模擬截圖，不能取代實際佩戴。
+`release-36.csv` 和 `beta-40.csv` 分別是先前版本和 [beta.3](qa-beta3.md) 的模擬紀錄，只含輪次、情境代碼、計時、記憶體和狀態。這裡重播的是眼鏡程式的邏輯，無需網路、Gemini 帳號或實際錄音。光學測試核對已保存的模擬截圖，不能取代實際佩戴。
 
 ### 隔離 Android 模擬器
 
@@ -96,7 +98,8 @@ $Screens = Join-Path $Mock 'screens'
 
 | 參數 | 驗收項目 |
 | --- | --- |
-| `-RecoveryOnly` | 測試輸入後在相同視窗立即或稍後換串、送出前後切換 App、保留未傳草稿、重新接回尚未命名的對話。檢查圖卡先到文字後到、僅圖卡、卡片按鈕、跨入口追問與已完成的歷史筆數。 |
+| `-RecoveryOnly` | 測試輸入後在相同視窗立即或稍後換串、送出前後切換 App、保留未傳草稿、重新接回尚未命名的對話。檢查圖卡、跨入口追問和歷史筆數。再在模擬器測試資料庫寫入九天的虛構資料，檢查分頁、只在手機看的答案、`/fresh` 和七天到期前後的交接摘錄。這段檢查使用模擬時間戳，不會調整系統時鐘。 |
+| `-RecoveryOnly -RecoveryRepeats 6` | 不清除第一題，在同一串連跑 6 組中斷。每組包含立即換串、相同問題換答案、延遲換串和離開畫面。24 次中斷後，另測按鈕拒絕、接回原串和一次追問。此時應只送出、收到並保存兩輪。接著繼續其餘恢復測試。重複次數可選 1 到 8，預設為 1。 |
 | `-VoiceOnly` | 用模擬 Gemini 畫面追問，測試首頁小框的未完句、明示長句、取消、組句後只送一次，以及逐段自動翻譯日文和英文。驗證翻譯內容不會啟動指令、麥克風權限和錄音同意分開、明確說開始後才有音檔，並檢查本機語音停止與解密後的合成音訊。 |
 | `-NavigationOnly` | 在可拋棄的 AVD 暫時設定三個測試定位來源，驗證口述地點、改口、取消、38 公尺概略預覽、6 公尺引導、降級與恢復、逾時停止。結束時移除測試來源並恢復原有的模擬定位設定。只使用虛構路線，沒有向 Google 送出地點。 |
 | `-WakeOnly` | 另需 Windows 英文語音。先送入相似的 Hello Radio 和路人問句，最後送入 Hello Ray Neo。檢查只發出一次開麥請求、待命時沒有音檔、啟動錄音會釋放麥克風、停止後恢復待命，以及手動關閉。 |
