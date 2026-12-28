@@ -100,7 +100,12 @@ final class Assistant {
           return new Reply("四十秒示範可在「隨行」或「隨行導航」查看。","nav","示範路線",true);
         case TURN:
           NavStep step=MapLens.step();
-          if(step==null)return new Reply("目前沒有明確的轉向指示，請以手機地圖為準。","nav","等待導航",true);
+          if(step==null){
+            WalkService walking=WalkService.active;
+            if(walking!=null&&walking.state==WalkService.Phase.GUIDING)
+              return new Reply("暫停顯示方向。"+walking.positionHint+"。請先確認現場路況。","nav","確認位置",true);
+            return new Reply("目前沒有明確的轉向指示，請以手機地圖為準。","nav","等待導航",true);
+          }
           return new Reply((MapLens.demoActive()?"這是示範。":"")+step.spoken(),"nav",step.move.symbol+"  "+step.action,true);
         case END:return new Reply("好。","","",true);
         case NOTE:

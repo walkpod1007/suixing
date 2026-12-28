@@ -34,6 +34,8 @@ var requested = 0;
 var voiceKey = 0;
 var pieces = 0;
 var gapUntil = 0;
+var gapReady = 0;
+var pauseMs = 6000;
 var settle = 0;
 var stopSeq = 0;
 var restarting = 0;
@@ -189,11 +191,13 @@ fn endPause() {
 fn anotherPart() {
   if (!active || !connected() || mode != 2 || !pieces || settle) { return; }
   heard = 0; ticket = pieces * 100000 + voiceKey;
-  started = now(); due = now() + 1100; gapUntil = started + 3000;
+  started = now(); due = now() + 1100;
+  if (!gapUntil) { gapUntil = started + pauseMs; gapReady = 0; }
   seqno = request(voice,str(ticket));
   if (!seqno) { fail("未能接續收音", "這句未送出，請再雙擊"); return; }
   image(statebar,22);
-  move(track,465,181); move(meter,465,181); size(meter,60,2);
+  move(track,465,181); move(meter,465,181);
+  size(meter,clamp((gapUntil - now()) * 60 / pauseMs,2,60),2);
   show(track,1); show(meter,1);
 }
 fn tookPart() {
@@ -496,17 +500,18 @@ on timer(id) {
         return;
       }
       if (!seqno) {
+        if (gapUntil && now() >= gapUntil) { endPause(); return; }
         if (now() >= due) { anotherPart(); }
         return;
       }
       if (gapUntil && !heard) {
         if (now() >= gapUntil) { endPause(); return; }
-        size(meter,clamp((gapUntil - now()) * 60 / 3000,2,60),2);
+        size(meter,clamp((gapUntil - now()) * 60 / pauseMs,2,60),2);
       }
       if (now() - started > 41000) { quiet(1); }
       return;
     }
-    if (micNext && !heard && now() - started >= 15000) { quiet(1); return; }
+    if (micNext && !heard && now() - started >= 25000) { quiet(1); return; }
     if (now() - started > 41000) { quiet(1); return; }
     beat = (beat + 1) % 4;
     if (!keepText) { gray(bar2, 100 + beat * 45); gray(bar4, 244 - beat * 43); }
@@ -554,6 +559,10 @@ on data(seq) {
     if (panel == "b" && !closing && data("st") == "rec" && data("tx") != "") {
       heard = 1; text(line4,"● 正在聽　·　單擊結束");
     }
+    // Allow the microphone to open. Repeated empty callbacks cannot prolong a turn.
+    if (mode == 2 && seqno && pieces && !settle && !heard && gapUntil && !gapReady && data("st") == "rec" && data("tx") == "") {
+      gapReady = 1; gapUntil = min(started + pauseMs + 1400,now() + pauseMs);
+    }
     if (mode == 2 && data("st") == "rec" && data("tx") != "") {
       heard = 1;
       if (pieces) {
@@ -597,6 +606,10 @@ on data(seq) {
         show(track,0); show(meter,0); image(statebar,19); return;
       }
       if (err == "empty" && !heard) {
+        // Some phones end a silent dictation early. Reopen within the original window once.
+        if (!restarting && gapUntil > now() + 1400) {
+          restarting = 1; gapReady = 1; due = max(due,now() + 200); image(statebar,19); return;
+        }
         settle = max(now() + 200,gapUntil); gapUntil = 0;
         image(statebar,12); show(track,0); show(meter,0); return;
       }

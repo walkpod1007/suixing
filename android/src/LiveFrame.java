@@ -26,10 +26,14 @@ final class LiveFrame {
     return packet("navigation",0,0,4,0,"Google Maps",title,hint,"請看 Pixel 確認","雙擊可提問");
   }
   static String planning(String title,String hint)throws JSONException{
-    return packet("navigation",0,0,4,0,"Google Maps",title,hint,"","雙擊可說話");
+    return position(title,hint,"");
   }
-  static String preview(String name,WalkRoute route)throws JSONException{
-    return packet("navigation",0,0,4,0,"Google Maps  ·  步行","路線已備妥",Taiwan.spoken(name),
+  static String position(String title,String hint,String detail)throws JSONException{
+    return packet("navigation",0,0,4,0,"Google Maps",title,hint,detail,"雙擊可說話");
+  }
+  static String preview(String name,WalkRoute route,int radius)throws JSONException{
+    String title=radius>WalkFix.GUIDE_METERS?"概略起點 · 誤差約 "+radius+" 公尺":"路線已備妥";
+    return packet("navigation",0,0,4,0,"Google Maps  ·  步行",title,Taiwan.spoken(name),
         route.summary(),"雙擊說「開始步行」");
   }
   static String route(JSONObject step)throws JSONException{
@@ -42,6 +46,9 @@ final class LiveFrame {
     if(road.isEmpty())road=d==8?"請確認所在位置":"請以手機地圖為準";
     if(step.has("remaining")){
       String progress="第 "+step.optInt("segment")+" / "+step.optInt("segments")+" 段  ·  "+step.optInt("percent")+"%";
+      int radius=step.optInt("accuracy");
+      if(!demo&&radius>0&&radius<=WalkFix.GUIDE_METERS)
+        progress=step.optInt("segment")+"/"+step.optInt("segments")+" 段  "+step.optInt("percent")+"%  誤差約 "+radius+" m";
       return packet("navigation",0,d,Math.min(20,seconds),demo?1:0,demo?"示範  ·  進度":"Google Maps  ·  進度",
         row(action+"  "+distance,15),"全程剩餘 "+step.optString("remaining"),progress,"單擊看路名  ·  雙擊提問");
     }

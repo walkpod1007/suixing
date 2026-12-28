@@ -37,6 +37,32 @@ Assert-FieldTest ((Invoke-FieldDemo '開始連續對話' 'listen') -match '請�
 Assert-FieldTest ((Invoke-FieldDemo '我是說現在。' 'listen') -match '同一個對話') 'same daily Gemini conversation across voice surfaces'
 Assert-FieldTest ((Read-FieldGemini) -match 'submitted=2 returned=2 continued=1 saved=2') 'no duplicate question or new thread'
 Assert-FieldTest ((Invoke-FieldDemo '停止連續對話' 'end') -match '好') 'native explicit stop'
+# Small native dialog uses Spare's session and ordinal, with no user history required.
+function Invoke-Fragment([string]$Words,[int]$Order,[string]$Session='synthetic-dialog'){
+  $here=$headers.Clone()
+  $here['X-Spare-Session']=$Session
+  $json=@{stream=$true;messages=@(@{role='user';content=$Words});spare=@{session=$Session;turn=$Order;purpose='voice'}}|ConvertTo-Json -Compress -Depth 4
+  $answer=Invoke-WebRequest -Uri "$base/v1/chat/completions" -Headers $here -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 120
+  Assert-FieldTest ($answer.Content -match 'data: \[DONE\]') 'partial SSE finished so native microphone can reopen'
+  return $answer.Content
+}
+function Read-FragmentStatus(){
+  return (Invoke-AvdCommand @('shell','dumpsys','activity','service',"$package/.LinkService")) -join ' '
+}
+$hold=Invoke-Fragment '我想問一下。' 1
+Assert-FieldTest ($hold -match 'keep_listening' -and $hold -match '接著說' -and $hold -notmatch 'end_conversation') 'native auto hold for incomplete question'
+Assert-FieldTest ((Invoke-Fragment '如果我明天' 2) -match 'keep_listening') 'hold an additional half sentence'
+Assert-FieldTest ((Invoke-Fragment '取消' 3) -match '沒有送出') 'native cancellation'
+Assert-FieldTest ((Invoke-Fragment '請幫我' 4) -match 'keep_listening') 'second draft'
+Assert-FieldTest ((Invoke-Fragment '開始錄音' 5) -match '指令請單獨') 'native incomplete cannot trigger microphone'
+Assert-FieldTest ((Invoke-Fragment '先聽我說' 6) -match '說完了') 'manual opener'
+Assert-FieldTest ((Invoke-Fragment '日本' 7) -match 'keep_listening') 'manual first part'
+Assert-FieldTest ((Invoke-Fragment '有下雪嗎？' 8) -match 'keep_listening') 'manual second part'
+Assert-FieldTest ((Read-FieldGemini) -match 'submitted=2 returned=2 continued=1 saved=2') 'no drafts in Gemini'
+$final=Invoke-Fragment '說完了' 9
+Assert-FieldTest ($final -match '日本有下雪嗎' -and $final -notmatch 'keep_listening|尚未錄音') 'manual sends combined text once'
+Assert-FieldTest ((Read-FieldGemini) -match 'submitted=3 returned=3 continued=2 saved=3') 'exactly one additional model answer'
+Assert-FieldTest ((Read-FragmentStatus) -match 'Field phrases pending=false held=6 joined=1 expired=0 cancelled=2') 'cancellation and commit diagnostics'
 # Android's UIAutomation temporarily replaces accessibility services. Stop
 # the fixture's own service before driving the recording opt-in controls.
 Invoke-AvdCommand @('shell','settings','delete','secure','enabled_accessibility_services')|Out-Null

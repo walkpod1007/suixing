@@ -15,11 +15,12 @@ final class MapLens {
     final NavStep step;
     final long until;
     final boolean demo;
-    final int remaining,percent,segment,segments;
+    final int remaining,percent,segment,segments,accuracy;
     Frame(NavStep s,boolean example,long ms){
       step=s;demo=example;until=SystemClock.elapsedRealtime()+ms;
       WalkService walking=WalkService.active;
       WalkRoute.Tracker t=walking==null?null:walking.tracker;
+      accuracy=example||walking==null?0:WalkService.errorMeters;
       if(example){
         int k=Math.max(0,Math.min(7,index-1));
         remaining=new int[]{450,420,365,330,130,75,50,0}[k];percent=100-remaining*100/450;
@@ -52,6 +53,7 @@ final class MapLens {
     JSONObject item=f.step.fields(f.demo,left);
     if(details&&f.segments>0)item.put("remaining",NavStep.meters(f.remaining)).put("percent",f.percent)
       .put("segment",f.segment).put("segments",f.segments);
+    if(details&&f.accuracy>0)item.put("accuracy",f.accuracy);
     return item;
   }
   static void clear(){

@@ -12,6 +12,7 @@ final class MapPreview extends View {
   private final Drawable[] icons=new Drawable[9];
   private NavStep step;
   private boolean demo;
+  private String phase="",hint="",label="隨行導航";
   MapPreview(Context c){
     super(c);
     int[] ids={R.drawable.hud_pause,R.drawable.hud_straight,R.drawable.hud_left,R.drawable.hud_right,
@@ -23,8 +24,34 @@ final class MapPreview extends View {
     }
   }
   void update(NavStep s,boolean example){
-    step=s;demo=example;invalidate();
-    setContentDescription(s==null?"等待步行導航轉向指示":(example?"測試 ":"")+s.title()+" "+s.road);
+    update(s,example,false);
+  }
+  void update(NavStep s,boolean example,boolean retry){
+    step=s;demo=example;phase="";hint="";label="隨行導航";
+    WalkService walk=WalkService.active;
+    if(s==null&&walk!=null){
+      hint=walk.positionHint;
+      switch(walk.state){
+        case LOCATING:
+          label="手機定位  ·  "+walk.waitSeconds+" 秒";
+          phase="正在定位";
+          int radius=WalkService.errorMeters;
+          if(radius>0){
+            phase="約 "+radius+" 公尺";
+            label="定位誤差  ·  "+walk.waitSeconds+" 秒";
+            hint=radius>WalkFix.PREVIEW_METERS?"請到開闊處等候訊號":"正在核對起點";
+          }
+          break;
+        case PLANNING:phase="規劃路線";break;
+        case READY:phase=walk.approximate()?"概略路線":"等待確認";break;
+        case GUIDING:phase="核對位置";break;
+        default:break;
+      }
+    }else if(s==null&&retry){
+      label="手機定位已停止";phase="未取得起點";hint="移至開闊處再試";
+    }
+    invalidate();
+    setContentDescription(s==null?phase.isEmpty()?"等待步行導航轉向指示":phase+"　"+hint:(example?"測試 ":"")+s.title()+" "+s.road);
   }
   @Override protected void onMeasure(int w,int h){
     int width=MeasureSpec.getSize(w);setMeasuredDimension(width,Math.round(width*220f/540));
@@ -42,13 +69,13 @@ final class MapPreview extends View {
     int i=step==null?0:step.move.id;
     if(i==9)i=4;else if(i==10)i=5;
     icons[i].draw(c);
-    String eyebrow=step==null?"隨行導航":(demo?"示範  ·  ":"")+step.action;
-    String large=step==null?"等待導航":step.distance.isEmpty()?step.action:step.distance;
-    String road=step==null?"請在隨行確認步行路線":step.road.isEmpty()?"請以手機地圖為準":step.road;
+    String eyebrow=step==null?label:(demo?"示範  ·  ":"")+step.action;
+    String large=step==null?phase.isEmpty()?"等待導航":phase:step.distance.isEmpty()?step.action:step.distance;
+    String road=step==null?hint.isEmpty()?"請在隨行確認步行路線":hint:step.road.isEmpty()?"請以手機地圖為準":step.road;
     line(c,eyebrow,36,25,0xff84c99a,true);
     paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize(58);
     line(c,large,97,Math.min(58,(int)(58*318/Math.max(1f,paint.measureText(large)))),0xff87ffa5,true);
-    line(c,road,160,26,0xffc4efd2,false);
+    line(c,road,160,step==null&&!hint.isEmpty()?Math.min(26,313/Math.max(1,hint.length())):26,0xffc4efd2,false);
     c.restore();
   }
 }

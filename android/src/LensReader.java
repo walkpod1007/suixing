@@ -62,6 +62,14 @@ final class LensReader {
       }else if(reply.end&&"nav".equals(reply.icon))eligible=false;
       complete(reply.text,"alert".equals(reply.icon));
     }
+    // A locating ticket stays on the same live reader page while the
+    // pending route future runs. Never replace a completed answer or chat.
+    synchronized void routeProgress(String hint){
+      if(!transientPrompt||!"live".equals(state)||hint.isEmpty())return;
+      text="Google Maps　·　步行\n"+(hint.contains("規劃")?"正在規劃路線":"正在定位")+
+        "\n"+hint.replace("　·　","\n")+"\n備妥後再說「開始步行」。";
+      answer=wrap(text,dense);
+    }
     synchronized String panel(String requested){
       return id.equals(requested)&&"done".equals(state)&&System.nanoTime()-born<TimeUnit.MINUTES.toNanos(2)?tool:"";
     }

@@ -48,9 +48,9 @@ final class VoicePlan {
     VoicePlan plan=pending;pending=null;plan.failed(message);
   }
   void failed(String text){answer.complete(Reply.failure(text));}
-  void ready(WalkRoute route){
+  void ready(WalkRoute route,int radius){
     String step=route.steps.get(0).words;
-    String start=step.isEmpty()?"請核對現場路況":"起步　"+step;
+    String start=radius>WalkFix.GUIDE_METERS?"起點誤差約 "+radius+" 公尺，待定位穩定":step.isEmpty()?"請核對現場路況":"起步　"+step;
     answer.complete(Reply.prompt("Google Maps　·　步行\n"+Taiwan.spoken(destination)+"\n"+route.summary()+
         "\n"+start+"\n說「開始步行」或「取消導航」"));
   }

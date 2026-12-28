@@ -25,6 +25,8 @@ public final class LinkService extends Service implements AgentServer.Handler {
   private volatile AgentServer server;
   private volatile Assistant current;
   private final VoiceRoute destinations=new VoiceRoute();
+  private final NativeSpeech phrases=new NativeSpeech();
+  private final Runnable dropPhrase=()->phrases.expire(SystemClock.elapsedRealtime());
   private volatile int turns,modelReplies,androidRequests,refused,sentEvents;
   private volatile String resultCode="none",delivery="none",lastFault="none",requestModel="none";
   private volatile String lastCheck="none";
@@ -210,7 +212,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
     cancelDestination();VoicePlan.cancelLaunch();VoiceRecording.cancel();WakeService.end();
     latestFrame=null;
     if(screenReceiver){unregisterReceiver(screenOff);screenReceiver=false;}
-    main.removeCallbacks(update);main.removeCallbacks(expireHistory);
+    main.removeCallbacks(update);main.removeCallbacks(expireHistory);main.removeCallbacks(dropPhrase);
     AgentServer s=server;server=null;if(s!=null)s.close();
     Assistant a=current;if(a!=null)a.cancel();
     LensFilm.stop();Interpretation.tick(false);PocketTranslator.clear();GlassPad.stop();WalkService.end();MapLens.stop();
@@ -252,6 +254,16 @@ public final class LinkService extends Service implements AgentServer.Handler {
     WalkService walk=WalkService.active;
     out.println("Field walk keySet="+Vault.routesPresent(this)+" precise="+WalkService.precise(this)+" state="+WalkService.phase()+
       " status="+WalkService.result+" apiCalls="+WalkService.calls+" gps="+(walk!=null&&walk.tracking));
+    out.println("Field phrases pending="+phrases.pending()+" held="+phrases.holds+" joined="+phrases.commits+
+      " expired="+phrases.expired+" cancelled="+phrases.cancelled);
+    out.println("Field fixes sources="+WalkService.sources+" fused="+WalkService.fused+
+      " received="+WalkService.measurements+" discarded="+WalkService.discarded+" meters="+WalkService.errorMeters);
+  }
+  public String routeProgress(){
+    WalkService w=WalkService.active;
+    if(w==null||!readerUnlocked())return "";
+    if(w.state==WalkService.Phase.LOCATING)return w.status;
+    return w.state==WalkService.Phase.PLANNING?"Google Maps 正在規劃步行路線":"";
   }
   public String modelId(){return Assistant.nativeMode(this)?"Gemini-Pixel":selectedModel().id;}
   public Model selectedModel(){return Assistant.selected(this);}
@@ -276,7 +288,22 @@ public final class LinkService extends Service implements AgentServer.Handler {
     }
     GlassPad.expire(unlocked);Interpretation.tick(unlocked);
   }
-  public void cancelDestination(){destinations.clear();}
+  public void cancelDestination(){destinations.clear();phrases.clear();}
+  public NativeSpeech.Result nativeSpeech(String text,String session,int order,String prior){
+    long now=SystemClock.elapsedRealtime();
+    destinations.expire(now);
+    if(!readerUnlocked()||Interpretation.active()||Interpretation.prepared()||GlassPad.active()||
+       CaptureService.active()!=null||destinations.pending()||!MainActivity.navigationMode().isEmpty()||
+       WalkActivity.choosing()&&WalkActivity.emptyTarget||VoicePlan.inFlight()){
+      phrases.clear();return NativeSpeech.direct(text);
+    }
+    NativeSpeech.Result result=phrases.accept(text,session,order,prior,now,s->Assistant.parse(this,s).kind);
+    if(result.listen){
+      WakeService.pause(3200);
+      main.removeCallbacks(dropPhrase);main.postDelayed(dropPhrase,60050);
+    }
+    return result;
+  }
   public void openReader(){cancelDestination();GlassPad.expire(false);Interpretation.reopen(readerUnlocked());}
   public long preparedTranslation(){return Interpretation.selection();}
   public String firstTranslation(long selection,int key,String phrase)throws Exception{
@@ -299,21 +326,25 @@ public final class LinkService extends Service implements AgentServer.Handler {
       String packet=CaptureService.view(unlocked);
       if(packet!=null||"c".equals(preferred))return packet;
     }
-    WalkService.Phase phase=WalkService.phase();
+    WalkService walking=WalkService.active;
+    WalkService.Phase phase=walking==null?WalkService.Phase.IDLE:walking.state;
     if(MapLens.demoActive()||(MapLens.navigating()&&(phase==WalkService.Phase.GUIDING||phase==WalkService.Phase.ARRIVED))){
       String route=LiveFrame.route(MapLens.read(progress));
       if(route!=null)return route;
+      if(walking!=null&&phase==WalkService.Phase.GUIDING)
+        return LiveFrame.position("暫停顯示方向",walking.positionHint,
+          walking.positionHint.startsWith("定位誤差")?"位置穩定後自動恢復":"請先確認現場路況");
       return LiveFrame.waiting("等待有效轉向","請先看手機地圖");
     }
     if(!unlocked)return null;
     switch(phase){
-      case LOCATING:return LiveFrame.planning("正在定位","請在空曠處等候位置更新");
-      case PLANNING:return LiveFrame.planning("規劃步行路線","正在查詢 Google");
+      case LOCATING:return LiveFrame.position("正在定位",walking.positionHint,"已等 "+walking.waitSeconds+" 秒");
+      case PLANNING:return LiveFrame.planning("規劃步行路線",walking.positionHint);
       case READY:
         WalkService s=WalkService.active;
         WalkRoute route=s==null?null:s.plan;
         if(route==null)return null;
-        return LiveFrame.preview(s.destination,route);
+        return LiveFrame.preview(s.destination,route,s.startAccuracy);
       case GUIDING:return LiveFrame.waiting("正在取得方向","請先看手機地圖");
       case ARRIVED:return LiveFrame.closed("已抵達","請確認所在位置");
       case FAILED:return LiveFrame.closed("步行規劃未完成","請在 Pixel 查看原因");
@@ -332,6 +363,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
   public void state(String action){
     if(active!=this)return;
     if("handshake".equals(action)||"live".equals(action))handshakeAt=System.currentTimeMillis();
+    if("offline".equals(action)||"peer_closed".equals(action))phrases.clear();
     if("listen_error".equals(action)){issue="連線中斷，請再啟動。";stopSelf();}
     if("event_sent".equals(action))sentEvents++;
     if("reader_page".equals(action)){
@@ -355,7 +387,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
     return dispatch("spare",utterance,sink,check);
   }
   public AgentServer.Reply readerTurn(String app,String utterance,ModelStream.Sink sink){
-    return dispatch(app,utterance,sink,false);
+    phrases.clear();return dispatch(app,utterance,sink,false);
   }
   private AgentServer.Reply dispatch(String source,String utterance,ModelStream.Sink sink,boolean check){
     Assistant a=new Assistant();current=a;

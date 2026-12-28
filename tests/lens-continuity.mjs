@@ -81,9 +81,9 @@ for(const row of timeRows){
   }
   const tail=want('voice');
   assert.equal(+tail.arg,k+segments*100000);
-  const end=want('cancelmic');
+  const end=want('cancelmic',7600);
   assert.equal(end.arg,'end');
-  assert(end.ms-tail.ms>=3000);
+  assert(end.ms-tail.ms>=6000&&end.ms-tail.ms<=6200);
   lens.reply({st:'empty'});
   const commit=want('senddraft');
   assert.equal(+commit.arg,k+segments*100000);

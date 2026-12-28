@@ -23,12 +23,17 @@ public final class WalkService extends Service implements LocationListener {
   private LocationManager gps;
   private GoogleRoutes request;
   private VoicePlan voice;
-  private WalkRoute.Point origin;
-  private long originTime,started,lastUseful;
+  private WalkFix fixes;
+  private long started,lastUseful;
+  volatile int startAccuracy,waitSeconds;
+  volatile String positionHint="";
+  static volatile int measurements,discarded,errorMeters,sources;
+  static volatile boolean fused;
   private int reroutes;
   volatile Phase state=Phase.IDLE;
   volatile boolean tracking;
-  String destination="",status="";
+  String destination="";
+  volatile String status="";
   WalkRoute plan;
   WalkRoute.Tracker tracker;
   static Phase phase(){WalkService s=active;return s==null?Phase.IDLE:s.state;}
@@ -88,19 +93,56 @@ public final class WalkService extends Service implements LocationListener {
     return START_NOT_STICKY;
   }
   private void startFix(){
-    state=Phase.LOCATING;result="locating";status="正在取得精確位置…";
+    state=Phase.LOCATING;result="locating";startAccuracy=0;waitSeconds=0;
+    fixes=new WalkFix(SystemClock.elapsedRealtime());
+    status=positionHint="正在等候手機定位";
     MapLens.live(null,0);refresh();
     if(!listen()){finishWalk("請打開手機定位並允許精確位置。","no_location");return;}
-    timer.postDelayed(()->{if(active==this&&state==Phase.LOCATING)finishWalk("45 秒內未取得可靠定位，已停止。請到空曠處再說一次導航地點。","no_fix");},45000);
+    timer.postDelayed(locating,1000);
   }
-  private boolean listen(){
-    if(!precise(this)||gps==null)return false;
-    for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
-      try{if(gps.isProviderEnabled(provider)){
-        gps.requestLocationUpdates(provider,1500,0,this,Looper.getMainLooper());tracking=true;
-      }}catch(RuntimeException ignored){}
+  private final Runnable locating=new Runnable(){
+    public void run(){
+      if(active!=WalkService.this||state!=Phase.LOCATING)return;
+      if(!precise(WalkService.this)){finishWalk("精確位置權限已關閉。","permission");return;}
+      long now=SystemClock.elapsedRealtime(),seconds=(now-fixes.start)/1000;
+      WalkFix.Sample option=fixes.approximate(now);
+      if(option!=null){compute(option);return;}
+      positionHint=fixes.hint(now,true);errorMeters=fixes.accuracy(now);
+      if(seconds>=45){
+        String cause=errorMeters>0?"定位尚未穩定，誤差約 "+errorMeters+" 公尺":fixes.samples==0?"手機尚未回傳位置":"沒有新的可用位置";
+        finishWalk(cause+"。已等 45 秒，請移到開闊處再定位。","no_fix");return;
+      }
+      waitSeconds=(int)seconds;status=positionHint+"　·　已等 "+seconds+" 秒";
+      refresh();timer.postDelayed(this,1000);
     }
+  };
+  private boolean listen(){
+    sources=measurements=discarded=errorMeters=0;fused=false;
+    if(!precise(this)||gps==null)return false;
+    if(Build.VERSION.SDK_INT>=31)subscribe(LocationManager.FUSED_PROVIDER);
+    subscribe(LocationManager.GPS_PROVIDER);subscribe(LocationManager.NETWORK_PROVIDER);
     return tracking;
+  }
+  private void subscribe(String provider){
+    try{
+      if(!gps.isProviderEnabled(provider))return;
+      if(Build.VERSION.SDK_INT>=31){
+        LocationRequest request=new LocationRequest.Builder(1200L)
+          .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateIntervalMillis(700L)
+          .setMaxUpdateDelayMillis(0).build();
+        gps.requestLocationUpdates(provider,request,getMainExecutor(),this);
+        if(provider.equals(LocationManager.FUSED_PROVIDER))fused=true;
+      }else gps.requestLocationUpdates(provider,1200L,0,this,Looper.getMainLooper());
+      tracking=true;sources++;
+    }catch(RuntimeException unavailable){
+      // Some vendor providers do not support the newer request overload.
+      if(Build.VERSION.SDK_INT>=31&&!provider.equals(LocationManager.FUSED_PROVIDER))try{
+        if(gps.isProviderEnabled(provider)){
+          gps.requestLocationUpdates(provider,1200L,0,this,Looper.getMainLooper());
+          tracking=true;sources++;
+        }
+      }catch(RuntimeException ignored){}
+    }
   }
   private void unlisten(){
     if(tracking&&gps!=null)try{gps.removeUpdates(this);}catch(RuntimeException ignored){}
@@ -112,8 +154,12 @@ public final class WalkService extends Service implements LocationListener {
     reroutes++;timer.removeCallbacksAndMessages(null);unlisten();
     tracker=null;plan=null;startFix();
   }
-  private void compute(WalkRoute.Point from){
-    state=Phase.PLANNING;result="planning";status="Google Maps 正在規劃步行路線…";
+  boolean approximate(){return startAccuracy>WalkFix.GUIDE_METERS;}
+  private void compute(WalkFix.Sample sample){
+    WalkRoute.Point from=sample.point;startAccuracy=errorMeters=sample.meters();
+    positionHint=(approximate()?"概略起點，誤差約 ":"起點誤差約 ")+startAccuracy+" 公尺";
+    fixes.clear();
+    state=Phase.PLANNING;result="planning";status=positionHint+"。Google Maps 正在規劃步行路線…";
     unlisten();timer.removeCallbacksAndMessages(null);
     request=new GoogleRoutes();GoogleRoutes job=request;
     String target=destination;calls++;refresh();
@@ -122,8 +168,8 @@ public final class WalkService extends Service implements LocationListener {
         WalkRoute route=job.plan(getApplicationContext(),from,target);
         main.post(()->{
           if(active!=this||state!=Phase.PLANNING||request!=job)return;
-          request=null;plan=route;state=Phase.READY;result="ready";status="請確認目的地和起步方向。";
-          if(voice!=null){voice.ready(route);voice=null;}
+          request=null;plan=route;state=Phase.READY;result="ready";status=positionHint+"。"+(approximate()?"請確認起點，定位穩定後才會顯示方向。":"請確認目的地和起步方向。");
+          if(voice!=null){voice.ready(route,startAccuracy);voice=null;}
           updateForeground();refresh();
           timer.postDelayed(()->{if(active==this&&state==Phase.READY)finishWalk("預覽已結束，沒有繼續定位。","preview_expired");},120000);
         });
@@ -134,8 +180,8 @@ public final class WalkService extends Service implements LocationListener {
   }
   private void guide(){
     timer.removeCallbacksAndMessages(null);state=Phase.GUIDING;result="guiding";
-    lastUseful=SystemClock.elapsedRealtime();
-    tracker=new WalkRoute.Tracker(plan);status="正在確認起步位置。";MapLens.live(null,0);
+    lastUseful=SystemClock.elapsedRealtime();fixes=new WalkFix(lastUseful);
+    tracker=new WalkRoute.Tracker(plan);status=positionHint="正在確認起步位置。";MapLens.live(null,0);
     if(!listen()){finishWalk("無法取得位置，請檢查定位權限。","no_location");return;}
     updateForeground();refresh();timer.postDelayed(stale,2000);
   }
@@ -145,9 +191,12 @@ public final class WalkService extends Service implements LocationListener {
       if(!precise(WalkService.this)){finishWalk("已停止，精確位置權限已關閉。","permission");return;}
       long now=SystemClock.elapsedRealtime();
       if(now-started>14400000L){finishWalk("步行導航已達四小時，請重新確認。","expired");return;}
-      if(tracker.expired(now)&&now-lastUseful>=15000){
+      if(tracker.expired(now)&&now-lastUseful>=WalkFix.FRESH_MS){
+        if(fixes.accuracy(now)==0){
+          errorMeters=0;positionHint="等待新的位置，暫停顯示方向";status=positionHint;
+          fixes.lost();tracker.uncertain(status);
+        }
         MapLens.live(null,0);
-        if(!tracker.offRoute&&!tracker.poor)status="定位中斷，暫停顯示方向。";
         refresh();
         if(now-lastUseful>180000L){finishWalk("定位中斷超過三分鐘，已停止。","no_fix");return;}
       }
@@ -156,38 +205,49 @@ public final class WalkService extends Service implements LocationListener {
   };
   @Override public void onLocationChanged(Location fix){
     if(active!=this||!tracking||fix==null||!fix.hasAccuracy()||!precise(this))return;
-    long when=fix.getElapsedRealtimeNanos()/1000000L,age=SystemClock.elapsedRealtime()-when;
-    if(age<0||age>8000||when<=originTime)return;
-    double accuracy=fix.getAccuracy();
-    if(!Double.isFinite(accuracy)||accuracy<=0)return;
+    long when=fix.getElapsedRealtimeNanos()/1000000L,now=SystemClock.elapsedRealtime(),age=now-when;
     WalkRoute.Point point;
     try{point=new WalkRoute.Point(fix.getLatitude(),fix.getLongitude());}catch(IllegalArgumentException bad){return;}
+    WalkFix.Sample sample=new WalkFix.Sample(point,fix.getAccuracy(),when,fix.getProvider());
+    measurements++;
+    if(!sample.valid(now)){discarded++;fixes.observe(sample,now);return;}
     if(state==Phase.LOCATING){
-      if(accuracy>25){status="精度不足，請到空曠處稍候。";refresh();return;}
-      origin=point;originTime=when;compute(origin);return;
+      WalkFix.Sample origin=fixes.plan(sample,now);
+      if(origin!=null){compute(origin);return;}
+      errorMeters=fixes.accuracy(now);positionHint=fixes.hint(now,true);
+      return;
     }
-    if(state!=Phase.GUIDING||tracker==null)return;
-    if(accuracy<=25)originTime=when;
+    if(state!=Phase.GUIDING||tracker==null||when<=tracker.lastFix)return;
     if(fix.hasSpeed()&&fix.getSpeed()>5f){
-      tracker.uncertain("移動速度過快，請勿在駕駛時使用。");
-      MapLens.live(null,0);status=tracker.status;refresh();return;
+      fixes.lost();tracker.lastFix=when;tracker.uncertain("移動速度過快，請勿在駕駛時使用。");
+      status=positionHint=tracker.status;MapLens.live(null,0);refresh();return;
     }
-    if(when<=tracker.lastFix)return;
-    tracker.fix(point,accuracy,when);
-    if(!tracker.poor)lastUseful=when;
-    status=tracker.status;
+    if(fixes.ignoreWeaker(sample,now)){discarded++;return;}
+    fixes.observe(sample,now);errorMeters=sample.meters();
+    tracker.fix(point,sample.radius,when);
+    if(!tracker.poor){lastUseful=when;fixes.trusted(sample);}
+    else fixes.lost();
+    if(sample.coarse()){
+      positionHint="定位誤差約 "+errorMeters+" 公尺";
+      status=positionHint+"，暫停顯示方向。定位改善後自動恢復。";
+    }else{
+      positionHint=tracker.poor||tracker.view==null?tracker.status:tracker.view.move==NavStep.Move.NONE?"請確認手機地圖":"正在確認下一個轉向";
+      status=tracker.status+"　·　誤差約 "+errorMeters+" 公尺";
+    }
     if(tracker.arrived){
       unlisten();state=Phase.ARRIVED;result="arrived";updateForeground();MapLens.live(tracker.view,12000);
       timer.removeCallbacksAndMessages(null);
       timer.postDelayed(()->{if(active==this)finishWalk("已抵達附近，請確認所在位置。","arrived");},12000);
     }else{
-      int fresh=(int)Math.max(0,15000-age);
+      int fresh=(int)Math.max(0,WalkFix.FRESH_MS-age);
       MapLens.live(tracker.view,fresh);
     }
     refresh();
   }
   @Override public void onProviderDisabled(String provider){
-    if(active==this&&tracking){status="請檢查手機定位。";MapLens.live(null,0);refresh();}
+    if(active==this&&tracking&&(Build.VERSION.SDK_INT<28||!gps.isLocationEnabled())){
+      status=positionHint="請檢查手機定位。";MapLens.live(null,0);refresh();
+    }
   }
   @Override public void onProviderEnabled(String provider){}
   @Override public void onStatusChanged(String provider,int status,Bundle extras){}
@@ -196,7 +256,8 @@ public final class WalkService extends Service implements LocationListener {
     timer.removeCallbacksAndMessages(null);unlisten();
     GoogleRoutes job=request;request=null;if(job!=null)job.cancel();
     if(active==this){active=null;MapLens.finish();}
-    origin=null;plan=null;tracker=null;destination="";state=Phase.IDLE;
+    if(fixes!=null)fixes.clear();
+    plan=null;tracker=null;destination="";state=Phase.IDLE;
   }
   private void finishWalk(String message,String code){
     if(voice!=null){voice.failed(message);voice=null;}
