@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#091a15">
+<meta name="referrer" content="no-referrer">
+<title>隨行｜RayNeo iO 實測清單</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%20role%3D%22img%22%20aria-label%3D%22%E7%9C%BC%E9%8F%A1%22%3E%3Cpath%20d%3D%22M6%2038%2020%2023Q23%2020%2030%2022L34%2024M90%2038%2076%2023Q73%2020%2066%2022L62%2024%22%20fill%3D%22none%22%20stroke%3D%22%2360f3a4%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20fill%3D%22%2360f3a4%22%20fill-rule%3D%22evenodd%22%20d%3D%22M5%2038Q23%2033%2039%2039Q48%2042%2057%2039Q73%2033%2091%2038L90%2044%2087%2046%2084%2058Q81%2067%2072%2067H65Q57%2067%2054%2058L51%2048Q48%2045%2045%2048L42%2058Q39%2067%2031%2067H24Q15%2067%2012%2058L9%2046%206%2044ZM15%2043Q26%2040%2039%2044L36%2056Q35%2061%2030%2061H24Q19%2061%2018%2056ZM81%2043Q70%2040%2057%2044L60%2056Q61%2061%2066%2061H72Q77%2061%2078%2056Z%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f3;color:#112c20;font:16px/1.7 system-ui,-apple-system,"Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+[hidden]{display:none!important}button,a,textarea{font:inherit;-webkit-tap-highlight-color:transparent}button{cursor:pointer;border:none;background:none;color:inherit;min-height:46px;padding:8px 12px;border-radius:13px;font-weight:650;touch-action:manipulation}a{color:#08613e;text-underline-offset:4px}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #1b9972;outline-offset:3px}button:active{transform:translateY(1px)}
+main,.nav{width:min(91%,730px);margin:auto}main{padding:28px 0 max(55px,env(safe-area-inset-bottom))}header{background:#091a15;color:white}.nav{display:flex;align-items:center;gap:9px;height:63px}.nav a{margin-left:auto;color:#c1f2d7;font-size:14px;text-decoration:none;padding-block:10px}.nav b{font-size:21px}.nav span{font-size:14px;color:#92bba8}h1,h2,p{margin:0}h1{font-size:clamp(29px,5.5vw,38px);line-height:1.3;letter-spacing:-.035em}h2{font-size:clamp(23px,5vw,29px);letter-spacing:-.03em;line-height:1.36}.intro{margin:6px 0 18px;color:#465e53;font-size:14px}
+#navSteps{display:grid;gap:6px;grid-template-columns:repeat(6,1fr);margin-bottom:16px}#navSteps button{position:relative;min-width:0;font-size:13px;line-height:1.35;min-height:54px;border-radius:12px;color:#426452;background:#e3ede5;padding:5px 0 6px}#navSteps button span{display:block;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}#navSteps .ok{background:#c2f3d4;color:#13402a}#navSteps .fail{background:#ffe2c2;color:#743606}#navSteps .skip{background:#e7e7e7;color:#4d5a55}#navSteps [aria-current=step]{color:#ceffdc;background:#153a2b;outline:2px solid #143929;outline-offset:1px}
+article{background:white;padding:clamp(18px,4.5vw,32px);box-shadow:0 14px 45px -35px #264c35aa;border-radius:23px;border:1px solid #dce8df}
+.meta{display:flex;align-items:center;justify-content:space-between;color:#40644f;font-size:13px;margin:0 0 6px}.meta span:first-child{font-weight:700;letter-spacing:.04em;color:#097346}.meta span:last-child{font-variant-numeric:tabular-nums}
+#setup{margin:10px 0 14px}#say{position:relative;background:#0b211a;color:#8cffa9;border-radius:14px;font-size:clamp(18px,4.5vw,22px);line-height:1.55;padding:13px 16px;font-weight:650;white-space:pre-line}#say small{display:block;letter-spacing:.02em;font-size:12px;color:#c5edd6;margin-bottom:2px}#result{margin:13px 0 16px;font-size:15px;color:#2d5140}#result b{color:#075638}#buttons{display:grid;grid-template-columns:1.15fr 1fr .9fr;gap:9px}#buttons button{border:1px solid #c6d8ca;font-size:15px;padding:8px 4px}#buttons button:first-child{background:#70f4a2;color:#0b3421;border-color:#70f4a2}#buttons button:last-child{color:#4d6859;background:#f2f5f2;border-color:#f2f5f2}#help{padding:13px;border-radius:15px;margin-top:16px;background:#fff3e5;font-size:15px;color:#633d15}#help button{margin-top:10px;background:#fff;padding-inline:16px;border:1px solid #ebd3b4}
+#controls{display:flex;align-items:center;justify-content:space-between;margin:7px 0}#controls button{color:#186145;font-size:14px}#controls span{color:#4f685b;font-size:13px}#report p{font-size:14px;color:#486252;margin:10px 0 15px}#report h2{margin-bottom:7px}textarea{background:#eff6f0;display:block;width:100%;padding:13px;border:1px solid #b5d2bf;border-radius:12px;resize:vertical;color:#173d2b;font-size:16px;line-height:1.6}#copy{background:#123d2b;color:#f0fff5;margin-top:12px}#hint{display:block;font-size:14px;color:#4a6355;margin-top:8px}.fine{padding:15px 0 18px;border-top:1px solid #d3dfd5;font-size:13px;line-height:1.75;color:#486456}.links{display:flex;gap:20px;flex-wrap:wrap;font-size:14px}#wipe{color:#596a61;font-weight:500;font-size:14px}#wipe[data-confirm=yes]{color:#8a3f10;background:#ffedd2}
+@media(max-width:380px){main{padding-top:17px}main,.nav{width:92%}.nav{height:54px}#navSteps{gap:4px}#navSteps button{font-size:12px}article{padding:15px}#buttons{gap:6px}#buttons button{font-size:14px}#setup{font-size:15px}#controls button{padding-inline:5px}}
+</style>
+</head>
+<body>
+<header><nav class="nav" aria-label="隨行"><img src="glasses.svg" width="40" height="40" alt=""><b>隨行</b><span>Suixing</span><a href="index.html">← 安裝指南</a></nav></header>
+<main>
+<h1>戴上眼鏡，試試看。</h1>
+<p class="intro">先停在安全的地方。手機保持解鎖，讓 Spare 在背景連著眼鏡。前兩項就能檢查連續問答。</p>
+<nav id="navSteps" aria-label="切換測試項目"></nav>
+<noscript>請啟用 JavaScript 或返回<a href="index.html#install">文字安裝指南</a>。</noscript>
+<article id="item" hidden>
+ <div class="meta"><span id="kind"></span><span id="step"></span></div>
+ <div aria-live="polite" aria-atomic="true"><h2 id="title"></h2><p id="setup"></p>
+ <div id="say"><small id="action"></small><span id="phrase"></span></div>
+ <p id="result"><b>看鏡片　</b><span id="expected"></span></p></div>
+ <div id="buttons"><button type="button" data-answer="1">有做到</button><button type="button" data-answer="2">卡住了</button><button type="button" data-answer="3">先略過</button></div>
+ <div id="help" role="status" hidden><p id="tip"></p><button type="button" id="next">記下來，繼續 →</button></div>
+</article>
+<article id="report" hidden>
+ <h2>這次測得如何？</h2>
+ <p>測完請在手機停止有開啟的導航、錄音和字幕接收，再到 Spare 關閉即時字幕。離開眼鏡小程式後，手機服務可能仍在執行。</p>
+ <textarea readonly rows="7" aria-label="本次測試摘要" id="summary"></textarea>
+ <button type="button" id="copy">複製摘要</button><button type="button" id="wipe">清除這次結果</button>
+ <span id="hint" role="status"></span>
+</article>
+<div id="controls"><button type="button" id="back">← 上一項</button><span id="count" aria-live="polite"></span><button type="button" id="show">查看結果 →</button></div>
+<p class="fine">這是手動清單，無需連接眼鏡或啟用麥克風。勾選結果只留在這個分頁，不會自動回報。瀏覽器若限制儲存，重新整理會清除結果。分享時請勿貼上通行碼、帳號、位置或私人對話。</p>
+<div class="links"><a href="practice.html">練習表冠</a><a href="preview.html">試看鏡片</a><a href="index.html#faq">常見問題</a></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const tests=[
+ ['連線','基本檢查','眼鏡收得到手機嗎？','在手機的隨行啟動眼鏡連線。從眼鏡列表單擊開啟兩個字的「隨行」，雙擊表冠，等「請說」再開口。','說一句','測試連線','顯示「隨行已接上眼鏡」。這一句由手機本機回答。','先看 Spare 是否連著，再核對手機的第三方 Agent 與小程式 ID。還沒裝全螢幕小程式，可用原生語音鍵測基本連線，第二、三項先略過。'],
+ ['接話','Gemini · 全螢幕','第一句之後，把手放下。','先看完兩句，再把手機切到 Gemini 前景。如果已看到「請說」，直接問第一句。否則雙擊表冠。回答結束再次出現「請說」時直接追問。','兩句之間不要再按鍵','札幌在哪裡？\n那裡冬天會下雪嗎？','第二句仍在談札幌。可回轉表冠讀到自己的原句，正文大小一致。','確認手機已解鎖、Gemini 能回覆、已啟用「隨行 · Gemini 文字顯示」。若卡在草稿或確認頁，先查看手機，避免重送。'],
+ ['續問','Gemini · 同日接續','離開眼鏡後還接得上嗎？','等上一題完成，長按表冠約三秒離開。讓鏡片熄滅，再從列表開啟「隨行」。保持手機解鎖，Gemini 在前景。雙擊後說下面兩段。','中間停約兩秒，看到「接著說」再補充','那裡的冬天 …\n適合穿什麼鞋？','兩段合為一題，回答仍和札幌有關。手機應沿用今天的「隨行」日期標題。','「接著說」會把片段合併，「請說」代表下一題。請保留 Gemini 的日期標題。若只看到手機要求確認，先確認該串是否存在。'],
+ ['字幕','選用 · 實驗功能','原文和譯文都有出現嗎？','在手機選「即時翻譯 → 英文 → 接收即時字幕 → 同意接收」。Spare 選英語、本機識別並開始字幕，再開眼鏡「隨行字幕」雙擊。請用自己的聲音測。','先試英文，換成日文時兩邊都要改語言','Where is the train station?\n駅はどこですか？','先看到原文，定稿後再看繁中「車站在哪裡？」。記住是沒原文，或有原文卻沒譯文。','沒有原文先核對 Spare 的聽寫語言。有原文沒譯文，檢查手機是否解鎖、允許接收、字幕小程式 ID 正確。長句可能被截斷，先縮短到一句。'],
+ ['地圖','選用 · Google Maps','從眼鏡打開地圖。','先在手機和 Spare 停止字幕，再開眼鏡「隨行」。站定後雙擊說這句，保持手機解鎖。','不用提供目的地','打開 Google 地圖','確認手機有開啟 Maps，或有等待點擊的通知。想看鏡片轉彎箭頭，可在手機導航頁播放示範。','受 Android 背景限制時先看手機通知。持續步行箭頭另需路線金鑰與精確位置。請先用示範，不要在駕車時操作。'],
+ ['筆記','選用 · 文字筆記','留一筆簡短的文字。','使用眼鏡「隨行」的對話頁。每次等「請說」再開口，依序說三句。先徵得在場者同意，或在安靜處自己測。','這一項不用啟動手機錄音','開始即時筆記\n明天帶相機電池\n結束筆記','確認結束，回手機看筆記中是否有「明天帶相機電池」。','確認目前開啟的是「隨行」主程式。若仍在等待筆記，先說「結束筆記」。手機持續錄音是另一項功能，需要在手機上手動停止。']
+];
+const stateNames=['未測','通過','卡住','略過'],marks=['','✓','!','–'];
+const N=tests.length;let at=0,answers=Array(N).fill(0);
+const buttons=tests.map((q,i)=>{
+  const b=document.createElement('button');b.type='button';
+  const num=document.createElement('span');b.append(num,document.createTextNode(q[0]));
+  b.onclick=()=>go(i);$('navSteps').append(b);return b;
+});
+function go(next){
+  at=Math.max(0,Math.min(N,next));
+  try{sessionStorage.setItem('suixing.fieldCheck1',at+'-'+answers.join(''))}catch{}
+  render();window.scrollTo(0,0);
+}
+function restore(){
+  let v='';
+  try{v=sessionStorage.getItem('suixing.fieldCheck1')||''}catch{}
+  const m=/^([0-6])-([0-3]{6})$/.exec(v);
+  at=m?Number(m[1]):0;answers=m?[...m[2]].map(Number):Array(N).fill(0);render();
+}
+function render(){
+  const n=answers.filter(Boolean).length;
+  $('count').textContent='已記錄 '+n+' / '+N;
+  buttons.forEach((b,i)=>{
+    b.className=['','ok','fail','skip'][answers[i]];
+    b.setAttribute('aria-current',at===i?'step':'false');
+    b.setAttribute('aria-label',tests[i][0]+'，'+stateNames[answers[i]]);
+    b.firstChild.textContent=marks[answers[i]]||String(i+1).padStart(2,'0');
+  });
+  $('item').hidden=at===N;$('report').hidden=at!==N;
+  $('back').style.visibility=at?'visible':'hidden';
+  $('show').textContent=at===N?'返回清單':'查看結果 →';
+  $('hint').textContent='';$('wipe').dataset.confirm='no';$('wipe').textContent='清除這次結果';
+  if(at===N){
+    $('summary').value='隨行 · RayNeo iO 實測\n'+tests.map((row,i)=>row[0]+'　'+stateNames[answers[i]]).join('\n');
+    return;
+  }
+  const [name,kind,title,setup,action,phrase,expected,tip]=tests[at];
+  $('step').textContent=String(at+1).padStart(2,'0')+' / 06';
+  for(const [id,value] of Object.entries({kind,title,setup,action,phrase,expected,tip}))$(id).textContent=value;
+  $('help').hidden=answers[at]!==2;
+}
+for(const b of document.querySelectorAll('[data-answer]'))b.onclick=()=>{
+  if(at>=N)return;
+  const code=Number(b.dataset.answer);answers[at]=code;
+  if(code===2){go(at);$('help').scrollIntoView({block:'nearest'})}else go(at+1);
+};
+$('next').onclick=()=>go(at+1);
+$('back').onclick=()=>go(at-1);
+$('show').onclick=()=>go(at===N?Math.max(0,answers.indexOf(0)):N);
+$('copy').onclick=async()=>{
+  const out=$('summary');
+  try{await navigator.clipboard.writeText(out.value);$('hint').textContent='已複製，可貼到你要回報的地方。'}
+  catch{out.focus();out.select();out.setSelectionRange(0,out.value.length);$('hint').textContent='已選取摘要。請使用手機的「複製」功能。'}
+};
+$('wipe').onclick=()=>{
+  if($('wipe').dataset.confirm!=='yes'){$('wipe').dataset.confirm='yes';$('wipe').textContent='確定清除';return}
+  answers.fill(0);go(0);
+};
+restore();
+</script>
+</body>
+</html>

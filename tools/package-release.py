@@ -45,7 +45,7 @@ for name in ("field","caption","turn","talk"):
         for file in folder.glob(pattern):
             add(file)
 
-for name in ("style.css","preview.html","index.html","practice.html","workshop.html","site.js",
+for name in ("style.css","preview.html","index.html","practice.html","workshop.html","check.html","site.js",
              "kit.js","workshop.js","glasses.svg","phone.svg","chat.webp","maps.webp","movie.webp","notes.webp",
              "notices.webp","panel.webp","sapporo.webp","caption.webp","translate.webp"):
     add(ROOT/"web"/name)

@@ -12,6 +12,8 @@
 
 ## 第一次使用
 
+已經裝好了？用手機開啟[六項實測清單](https://dev.life-os.work/pub/chatgpt-gallery/suixing-gg6vb1pgf6sap2op/check.html)，先測本機連線與免按鍵追問。想一起開發可看[模組分工與測試入口](CONTRIBUTING.md)。
+
 以 **Pixel 9、RayNeo iO、Spare Android** 為測試組合。建議使用 Android 12 以上的 64 位元手機。其他機種、語言或 Gemini 版本的畫面可能不同。這個專案目前只提供 Android 版。
 
 1. 在同一支手機安裝 [Spare](https://spare.cool/io/) 並配對眼鏡。登入 [Gemini App](https://play.google.com/store/apps/details?id=com.google.android.apps.bard)，確認能在手機提問。

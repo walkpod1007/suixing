@@ -26,7 +26,7 @@ for(const el of await page.locator('[data-feature]').all()){await el.click();con
 const bad=await page.evaluate(()=>[...document.links].map(a=>a.getAttribute("href")).filter(h=>h.startsWith('#')&&!document.getElementById(h.slice(1))));assert.deepEqual(bad,[]);
 await page.goto(new URL('workshop.html',origin).href,{waitUntil:'load'});
 await page.screenshot({path:path.join(images,prefix+'-builder.png')});
-let net=0;const hit=()=>{net++};page.on('request',hit);
+let net=0;const hit=r=>{net++;console.log('Unexpected request:',r.method(),r.resourceType(),new URL(r.url()).pathname)};page.on('request',hit);
 for(const badId of ['dev.fixture.field','dev.bad.field/extra','https://example.org/project','a b.c.d']){await page.fill('#identity',badId);await page.locator('#generate').click();assert.match(await page.locator('#result').textContent(),/請填入/)}
 for(const name of ['field','caption','turn']){
 await page.selectOption('#choice',name);await page.fill('#identity','dev.fresh.'+name);
@@ -40,5 +40,34 @@ for(const id of ['talk','cast','subtitle','interpret','integrated','memo','hud',
  if(id==='walk')await page.screenshot({path:path.join(images,prefix+'-walk.png')});
 }
 console.log('9 lens modes + local text layout OK');
+await page.goto(new URL('check.html',origin).href,{waitUntil:'load'});
+for(const w of [320,375,412,760,1280]){
+  await page.setViewportSize({width:w,height:880});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(w===412)await page.screenshot({path:path.join(images,prefix+'-check.png')});
+}
+await page.setViewportSize({width:375,height:840});
+const record=code=>page.locator('[data-answer="'+code+'"]').click();
+page.on('request',hit);
+await record(1);await record(2);
+assert(await page.locator('#help').isVisible());
+assert(page.url().endsWith('/check.html'));
+if(prefix==='local'){
+  page.removeListener('request',hit);
+  await page.reload({waitUntil:'load'});
+  assert(await page.locator('#help').isVisible());
+  page.on('request',hit);
+}
+await page.locator('#next').click();
+for(const code of [1,3,1,3])await record(code);
+const summary=await page.inputValue('#summary');
+assert(summary.includes('接話　卡住')&&summary.includes('字幕　略過')&&summary.includes('地圖　通過'));
+await page.locator('#wipe').click();
+assert.equal(await page.inputValue('#summary'),summary);
+await page.locator('#wipe').click();
+assert.equal(await page.locator('#count').textContent(),'已記錄 0 / 6');
+page.removeListener('request',hit);assert.equal(net,0);
+console.log('6 field checks, no outgoing results, optional tab state and reset OK');
+await page.setViewportSize({width:1300,height:940});
 await page.goto(new URL('practice.html',origin).href);await page.screenshot({path:path.join(images,prefix+'-practice.png')});console.log('practice',await page.locator('#primary').innerText());await page.locator('#primary').click();console.log('next',await page.locator('#primary').innerText());console.log('errors',JSON.stringify(errors));if(errors.length)throw Error('browser errors')
 }finally{await brows.close();server.close()}})().catch(e=>{console.error(e.message.slice(0,690));process.exitCode=1;server.close()})
