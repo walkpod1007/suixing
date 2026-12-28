@@ -60,4 +60,23 @@ try{
   Press-ToolButton '關閉 Hello RayNeo 待命' 3
   Wait-KeywordStatus 'active=false input=false triggers=1 requested=1'
   Assert-FieldTest ((Read-FieldEndpoint 'capture_running') -match 'idle1') 'manual stop, no second activation'
+  # A phone can go dark after consenting to local standby. The decoder may
+  # still hear a keyword, but it must never open a remote microphone then.
+  Press-ToolButton '開啟 Hello RayNeo 待命' 2
+  Press-ToolButton '開始待命'
+  Wait-KeywordStatus 'active=true input=true triggers=1 requested=1'
+  try{
+    Invoke-AvdCommand @('shell','input','keyevent','KEYCODE_SLEEP')|Out-Null
+    Wait-KeywordStatus 'active=true input=false triggers=2 requested=1' 58
+    Assert-FieldTest ((Read-FieldEndpoint 'capture_running') -match 'idle1') 'sleeping phone hears no recording command'
+    Assert-FieldTest ((Get-KeywordStatus) -match 'triggers=2 requested=1') 'keyword while locked cannot initiate a glasses turn'
+  }finally{
+    Invoke-AvdCommand @('shell','input','keyevent','KEYCODE_WAKEUP')|Out-Null
+    Start-Sleep -Milliseconds 600
+    Invoke-AvdCommand @('shell','input','swipe','453','1680','455','348','380')|Out-Null
+    Start-Sleep -Milliseconds 600
+  }
+  Press-ToolButton '關閉 Hello RayNeo 待命' 3
+  Wait-KeywordStatus 'active=false input=false triggers=2 requested=1'
+  Assert-FieldTest ((Get-KeywordStatus) -match 'requested=1') 'unlock does not retry the missed wake request'
 } finally {$events.Close()}
