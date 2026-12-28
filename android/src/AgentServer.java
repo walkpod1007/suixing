@@ -477,7 +477,7 @@ final class AgentServer implements AutoCloseable {
             try{
               String frame=LiveFrame.route(step);
               if(frame!=null)handler.lensWritten(flat(frame,tag,true));
-            }catch(JSONException|RuntimeException ignored){}
+            }catch(Exception ignored){/* The route was already delivered. Capture is best effort. */}
             return;
           }
           throw new Bad(404);
