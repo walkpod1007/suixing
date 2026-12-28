@@ -61,7 +61,7 @@ public final class LensAccess extends AccessibilityService {
     volatile String preview="";
     int window=-1;
     Answer before;
-    long stable,clickAt,cardAt;
+    long stable,clickAt,cardAt,sendReadyAt;
     boolean opened,clicked,submitted,anchored,fieldTouched,launchedApp,newTapped;
     boolean visualOnly,sawText;
     long awayAt;String waitReason="not_sent";
@@ -477,6 +477,13 @@ public final class LensAccess extends AccessibilityService {
     return edit!=null&&edit.isEnabled()&&edit.isEditable()&&edit.isVisibleToUser()&&empty(edit)&&
       nodes(root,SEND).isEmpty()&&!generating(root);
   }
+  private boolean sendSurface(Job j,AccessibilityNodeInfo root){
+    if(!nodes(root,"assistant_robin_side_nav_host_drawer_container").isEmpty())return false;
+    return j.opened?nodes(one(root,LIST),ASK).isEmpty():sameThread(j,root);
+  }
+  private static AccessibilityNodeInfo sendButton(AccessibilityNodeInfo root){
+    return button(one(root,SEND),0,"(?i)傳送|傳送訊息|傳送提示|送出|发送|Send( message| prompt)?");
+  }
   private void openGemini(Job j){
     if(current.get()!=j||j.launchedApp)return;
     j.launchedApp=true;
@@ -555,6 +562,7 @@ public final class LensAccess extends AccessibilityService {
     if(!valid(root)){
       surface="state="+(root==null?"waiting_window":isHost?"waiting_chat visible="+nodes(root,"assistant_robin_conversation_container").size():"waiting_google");
       j.preview="";j.cardAt=0;
+      if(j.fieldTouched&&!j.clicked){end(j,"before_send","");return;}
       if(!j.launchedApp&&!j.fieldTouched&&!j.newTapped){openGemini(j);return;}
       boolean google=root!=null&&root.getPackageName()!=null&&HOST.contentEquals(root.getPackageName());
       if(google&&j.clicked){
@@ -584,23 +592,33 @@ public final class LensAccess extends AccessibilityService {
     if(j.window!=-1&&root.getWindowId()!=j.window){end(j,j.clicked?"changed":"before_send","");return;}
     if(!j.clicked){
       if(age>17500){end(j,"not_sent","");return;}
-      if(edit==null||!edit.isEditable()||!edit.isEnabled()||edit.isPassword()||!edit.isVisibleToUser())return;
+      // Android can expose the outgoing activity and its enabled Send button
+      // for a few frames after the user switches apps. Require consecutive
+      // observations of the same editable draft and conversation before tapping.
+      long since=j.sendReadyAt;
+      j.sendReadyAt=0;
+      if(!usable(edit))return;
       if(!value(edit).equals(j.sent)){
-        if(!empty(edit)&&age>2500)end(j,"draft","");
+        if(since!=0||!empty(edit)&&age>2500)end(j,"draft","");
         return;
       }
       // Re-check the conversation, not just the activity. A drawer selection
       // can reuse the same window and keep the text already in the composer.
       if(generating(root))return;
-      boolean changed=j.opened ? !nodes(one(root,LIST),ASK).isEmpty() : !sameThread(j,root);
-      if(changed){
+      if(!sendSurface(j,root)){end(j,"before_send","");return;}
+      if(sendButton(root)==null)return;
+      if(since==0||now-since<320){
+        j.sendReadyAt=since==0?SystemClock.elapsedRealtime():since;
+        return;
+      }
+      AccessibilityNodeInfo activeRoot=getRootInActiveWindow();
+      if(!valid(activeRoot)||activeRoot.getWindowId()!=j.window||!sendSurface(j,activeRoot)){
         end(j,"before_send","");return;
       }
-      AccessibilityNodeInfo send=button(one(root,SEND),0,"(?i)傳送|傳送訊息|傳送提示|送出|发送|Send( message| prompt)?");
-      if(send==null)return;
-      j.window=root.getWindowId();j.before=following(root,normal(j.sent),false);
-      if(current.get()!=j||!unlocked(this)||!edit.refresh()||!value(edit).equals(j.sent))return;
-      j.clicked=true;j.clickAt=now;phase="sending";
+      j.before=following(activeRoot,normal(j.sent),false);
+      AccessibilityNodeInfo send=sendButton(activeRoot),draft=editor(activeRoot);
+      if(send==null||generating(activeRoot)||!usable(draft)||!draft.refresh()||!usable(draft)||!value(draft).equals(j.sent))return;
+      j.clicked=true;j.clickAt=SystemClock.elapsedRealtime();phase="sending";
       if(!click(j,send)){end(j,"not_sent","");return;}
       j.submitted=true;submitted++;return;
     }

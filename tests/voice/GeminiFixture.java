@@ -11,8 +11,8 @@ public final class GeminiFixture extends Activity {
   LinearLayout history,root;EditText field;Button send;TextView welcome;
   String topic="";
   int follows;
-  boolean stressRows,showedCard;
-  boolean swapOnInput,swapReply,leaveOnInput,leaveAfterSend;
+  boolean stressRows,showedCard,refuseSend;
+  boolean swapOnInput,swapReply,lateSwap,leaveOnInput,leaveAfterSend;
   String beforeSwap;
   String name="";boolean hideTitle,duplicateTitle;
   LinearLayout panel,background;boolean nested;
@@ -95,9 +95,11 @@ public final class GeminiFixture extends Activity {
       if(i.getBooleanExtra("duplicate_title",false)){hideTitle=false;duplicateTitle=true;}
       if(i.getBooleanExtra("stress_rows",false))stressRows=true;
       if(i.getBooleanExtra("swap_on_input",false))swapOnInput=true;
+      if(i.getBooleanExtra("swap_after_input",false)){swapOnInput=true;lateSwap=true;}
       if(i.getBooleanExtra("swap_reply",false)){swapOnInput=true;swapReply=true;}
       if(i.getBooleanExtra("leave_after_send",false))leaveAfterSend=true;
       if(i.getBooleanExtra("leave_on_input",false))leaveOnInput=true;
+      if(i.getBooleanExtra("refuse_send",false))refuseSend=true;
       if(i.getBooleanExtra("restore_window",false)){
         history.setVisibility(View.VISIBLE);welcome.setVisibility(View.GONE);
         if(beforeSwap!=null){
@@ -129,7 +131,16 @@ public final class GeminiFixture extends Activity {
     field=new EditText(this);field.setHint("問問 Gemini");field.setMaxLines(4);
     field.setId(R.id.assistant_robin_input_collapsed_text_half_sheet);box(panel,R.id.assistant_robin_chat_input_container).addView(field);
     LinearLayout bar=box(panel,R.id.assistant_robin_input_send_button_compose);
-    send=new Button(this);send.setText("傳送");send.setContentDescription("傳送");
+    send=new Button(this){
+      @Override public boolean performAccessibilityAction(int action,Bundle args){
+        if(refuseSend&&action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){
+          refuseSend=false;
+          return false;
+        }
+        return super.performAccessibilityAction(action,args);
+      }
+    };
+    send.setText("傳送");send.setContentDescription("傳送");
     send.setOnClickListener(v->submit());bar.addView(send);
     field.addTextChangedListener(new android.text.TextWatcher(){
       public void beforeTextChanged(CharSequence s,int i,int n,int m){}
@@ -143,7 +154,10 @@ public final class GeminiFixture extends Activity {
           swapOnInput=false;
           TextView last=history.findViewById(swapReply?R.id.assistant_robin_text:R.id.assistant_robin_user_message_text);
           beforeSwap=last.getText().toString();
-          last.setText(swapReply?"另一個對話的回答":"另一個對話的問題");
+          if(lateSwap){
+            lateSwap=false;
+            last.postDelayed(()->last.setText("動畫結束後換了對話"),255);
+          }else last.setText(swapReply?"另一個對話的回答":"另一個對話的問題");
         }
       }
     });

@@ -21,11 +21,27 @@ function Test-ConversationRecovery {
   $blocked=Invoke-FieldDemo '換個地方看雪。'
   Assert-FieldTest ($blocked -match '沒有送出' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'same question with a different completed reply is a different thread'
   Send-FixtureAction 'restore_window'
+  Send-FixtureAction 'swap_after_input'
+  $lateSwap=Invoke-FieldDemo '輸入後才換串。'
+  $afterAnimation=Read-FieldGemini
+  Assert-FieldTest ($lateSwap -match '沒有送出' -and $afterAnimation -match 'submitted=1 returned=1') "a delayed thread switch cancels Send ($afterAnimation)"
+  Send-FixtureAction 'restore_window'
   Send-FixtureAction 'leave_on_input'
   $blocked=Invoke-FieldDemo '輸入到一半離開。'
-  Assert-FieldTest ($blocked -match '沒有送出' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'leaving before the click reports an unsent draft'
+  $left=Read-FieldGemini
+  # Android may retire the old window before our last check or reject the
+  # actual click. Both statuses must match the message and retain the draft.
+  $changed=$blocked -match '沒有送出' -and $left -match 'result=before_send '
+  $rejected=$blocked -match '未送出這句' -and $left -match 'result=not_sent '
+  Assert-FieldTest (($changed -or $rejected) -and $left -match 'submitted=1 returned=1' -and $left -match 'saved=1 ') "leaving before the click reports an unsent draft ($left)"
   Send-FixtureAction 'restore_window'
   Assert-FieldTest ((Invoke-FieldDemo '不要蓋掉草稿。') -match '未傳送的內容' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'a pending draft stays under user control'
+  Send-FixtureAction 'drop_draft'
+  Send-FixtureAction 'refuse_send'
+  $refused=Invoke-FieldDemo '模擬 Android 拒絕傳送。'
+  $afterRefusal=Read-FieldGemini
+  Assert-FieldTest ($refused -match '未送出這句' -and $afterRefusal -match 'result=not_sent ' -and $afterRefusal -match 'submitted=1 returned=1' -and $afterRefusal -match 'saved=1 ') "rejected click never retried ($afterRefusal)"
+  Assert-FieldTest ((Invoke-FieldDemo '保留未送出的句子。') -match '未傳送的內容' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'rejected click leaves the draft in place'
   Send-FixtureAction 'drop_draft'
   Assert-FieldTest ((Invoke-FieldDemo '繼續剛才的話題' 'listen') -match '請說' -and (Read-FieldGemini) -match 'submitted=1 returned=1') 'the resume cue never creates a Gemini turn'
   Assert-FieldTest ((Invoke-FieldDemo $later) -ceq $same) 'the original receipt still permits a follow-up'
