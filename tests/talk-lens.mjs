@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {app,field,source,layout,here,fixture} from './lens-harness.mjs';
 assert.equal(app.id,field?'dev.fixture.field':'dev.fixture.talk');
 assert.equal(app.min_api,4);
+const pauseMs=field?6000:3000;
 assert.deepEqual(app.permissions.slice().sort(),['agent','keys','microphone','screen']);
 assert.equal(app.requests.length,11);
 const [send,get]=app.requests;
@@ -116,7 +117,7 @@ assert.equal(restored.model.line0.text,'札幌在日本北海道。');
 restored.api.ev_dblclick();restored.advance(1400);
 assert.equal(restored.last.kind,'voice');const seq=restored.last.arg;
 restored.advance(2000);
-restored.reply(frame('part',seq,1,1,2,'那裡冬天呢？'));restored.advance(4000);
+restored.reply(frame('part',seq,1,1,2,'那裡冬天呢？'));restored.advance(pauseMs+1000);
 assert.equal(restored.last.kind,'senddraft');
 restored.reply({_err:'net'});restored.advance(1400);
 assert.equal(restored.last.kind,'readpage');
@@ -188,7 +189,10 @@ for(const why of ['pause','silence','close','crown','refused','late','cancel','e
   else{
     p.reply({allow:id});p.advance(1200);assert.equal(p.last.kind,'voice');
     if(why==='pause')p.api.ev_click();
-    if(why==='silence')p.advance(15000);
+    if(why==='silence'){
+      p.advance(15000);
+      if(field){assert.equal(p.last.kind,'voice','a longer wait to ask the next question');p.advance(10000);}
+    }
     if(why==='empty')p.reply({_err:'empty'});
     if(why==='crown')p.api.ev_crown(-1);
     if(why==='network')p.online(false);
@@ -233,14 +237,14 @@ function speak(p,piece,text){
 }
 const gaps=newChain();
 const joinedKey=speak(gaps,1,'札幌');
-gaps.advance(2800);
+gaps.advance(pauseMs-200);
 assert(gaps.model.meter.w<9&&gaps.model.meter.w>0);
 gaps.reply({st:'rec',tx:'冬天'},0);
 gaps.advance(2600);assert.equal(gaps.last.kind,'voice','speech near deadline avoids a cut');
 assert.equal(gaps.model.statebar.index,21);
 speak(gaps,2,'札幌冬天');gaps.advance(2000);gaps.reply({st:'rec',tx:'會下雪'},0);
 speak(gaps,3,'札幌冬天會下雪嗎？');
-gaps.advance(3000);assert.equal(gaps.last.arg,'end');
+gaps.advance(pauseMs);assert.equal(gaps.last.arg,'end');
 gaps.advance(600);assert.equal(gaps.last.kind,'senddraft');assert.equal(+gaps.last.arg,300000+joinedKey);
 gaps.reply(frame('wait',joinedKey,1,1,2,'札幌冬天會下雪嗎？'));
 gaps.advance(1200);assert.equal(+gaps.last.arg%1e9,joinedKey*10000+1);
@@ -262,15 +266,31 @@ for(const action of ['single','close','long','failure','network','spoken','late'
   if(action==='empty')p.reply({_err:'empty'});
   if(action==='busy'){p.reply({_err:'busy'});p.advance(1200);assert.equal(p.last.kind,'voice');p.api.ev_click();}
   if(action==='late'){
-    const prev=p.last.id;p.advance(1800);assert.equal(p.last.arg,'end');
+    const prev=p.last.id;p.advance(pauseMs-1200);assert.equal(p.last.arg,'end');
     p.reply(frame('part',key,2,2,3,'測試第一段補充'),prev);assert.equal(p.last.kind,'voice');
-    p.advance(5000);assert.equal(p.last.kind,'senddraft');assert.equal(+p.last.arg,200000+key);
+    p.advance(pauseMs+2000);assert.equal(p.last.kind,'senddraft');assert.equal(+p.last.arg,200000+key);
   }
   if(action==='early'){p.advance(600);assert.equal(p.last.kind,'senddraft');}
   p.advance(9000);
   assert.equal(p.calls.filter(c=>c.kind==='senddraft').length,['late','early','empty'].includes(action)?1:0,action);
   if(['single','spoken','busy'].includes(action))assert.equal(p.model.line0.text,'昨日測試以外的內容');
   p.api.ev_close();
+}
+if(field){
+  const p=newChain();speak(p,1,'請幫我找');
+  p.advance(1200);p.reply({st:'rec',tx:''},0);
+  p.advance(4400);p.reply({st:'rec',tx:''},0);p.advance(800);
+  assert.equal(p.last.kind,'voice','wait from first mic-ready callback');
+  p.advance(800);assert.equal(p.last.arg,'end','repeated empty events cannot extend recording');
+  p.advance(600);assert.equal(p.last.kind,'senddraft');p.api.ev_close();
+  const q=newChain();speak(q,1,'札幌');q.advance(1600);q.reply({_err:'empty'});q.advance(400);
+  assert.equal(q.last.kind,'voice','reopen a silent mic within the same grace period');
+  assert.equal(q.calls.filter(c=>c.kind==='voice').length,3);
+  q.advance(3400);q.reply({st:'rec',tx:'冬天'},0);q.advance(1600);
+  assert.equal(q.last.kind,'voice','voice at 5.4 seconds prevents early send');
+  speak(q,2,'札幌冬天');q.advance(pauseMs+800);
+  assert.equal(q.calls.filter(c=>c.kind==='senddraft').length,1);
+  q.api.ev_close();
 }
 console.log('Pause guard passed for late speech, cancellation, timeout, early send, a busy mic, and combined replies.');
 assert.equal(app.requests[7].path,'hud/{arg}');
@@ -279,7 +299,7 @@ assert(!app.requests[9].voice&&!app.requests[10].voice);
 assert(app.ui.length<=48);
 function commitVoice(words){
   const p=newChain(),key=speak(p,1,words);
-  p.advance(3600);assert.equal(p.last.kind,'senddraft');
+  p.advance(pauseMs+600);assert.equal(p.last.kind,'senddraft');
   return [p,key];
 }
 // Real #21 landing, double click and automatic next capture. A prepared
@@ -294,7 +314,7 @@ for(const [lang,number,source,translated,next,answer] of [
   assert.equal(p.model.lead.text,lang+' → 繁中');
   assert(!p.calls.some(c=>c.kind==='voice'),'a prepared page cannot record on open');
   p.api.ev_dblclick();p.advance(1200);assert.equal(p.last.kind,'voice');
-  const key=speak(p,1,source);p.advance(3600);
+  const key=speak(p,1,source);p.advance(pauseMs+600);
   assert.equal(p.last.kind,'senddraft');assert.equal(+p.last.arg,key+100000);
   p.reply(frame('book',key,0,6,number,source,translated,'','','● 請說　·　單擊結束'));
   assert.equal(p.api.panel,'b');assert.equal(p.model.line0.text,source);

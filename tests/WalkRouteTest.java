@@ -46,7 +46,54 @@ final class WalkRouteTest {
       .put("legs",new JSONArray().put(new JSONObject().put("steps",steps)));
     return parse(new JSONObject().put("routes",new JSONArray().put(route)));
   }
+  private static WalkFix.Sample sample(int x,double radius,long stamp,String provider){
+    return new WalkFix.Sample(p(x,0),radius,stamp,provider);
+  }
+  private static void fixes()throws Exception{
+    WalkFix s=new WalkFix(1000);
+    check(s.hint(1000,true).contains("等候手機"),"distinguish no fix");
+    for(double error:new double[]{0,-2,Double.NaN,Double.POSITIVE_INFINITY})
+      check(s.plan(sample(0,error,1000,"gps"),1001)==null,"invalid radius");
+    check(s.plan(sample(0,5,1001,"gps"),1000)==null&&s.plan(sample(0,3,1000,"gps"),9001)==null,"future and expired fix");
+    check(s.hint(9001,true).contains("新的位置"),"explain expired fix");
+    WalkFix.Sample precise=sample(0,25,9100,"gps");
+    check(s.plan(precise,9100)==precise&&s.accuracy(9100)==25,"precise fix immediately usable");
+    s.trusted(precise);
+    check(s.ignoreWeaker(sample(30,75,9500,"network"),9500),"network cannot clear fresh gps");
+    check(!s.ignoreWeaker(sample(30,75,9500,"gps"),9500),"same provider reports accuracy loss");
+    check(!s.ignoreWeaker(sample(30,75,13100,"network"),13100),"ignored samples do not refresh gps");
+    check(!s.ignoreWeaker(sample(0,4,9500,"fused"),9500),"better measurement not hidden");
+    s.clear();
+    check(s.accuracy(9800)==0&&!s.ignoreWeaker(sample(40,60,9900,"network"),9900),"clears measurements");
+    WalkFix t=new WalkFix(0);
+    check(t.plan(sample(0,31.2,5000,"network"),5000)==null&&t.hint(5000,true).contains("32 公尺"),"display rounded-up accuracy");
+    check(t.plan(sample(0,31.2,5000,"fused"),9200)==null,"same measurement twice");
+    WalkFix.Sample next=sample(4,33,7200,"fused");
+    t=new WalkFix(0);
+    t.plan(sample(0,31.2,5000,"network"),5000);
+    check(t.plan(next,7200)==null&&t.approximate(8999)==null,"wait before approximate route");
+    check(t.approximate(9000)==next&&t.approximate(12000)==null,"stable approximate preview expires");
+    t=new WalkFix(0);
+    t.plan(sample(0,37,5000,"network"),5000);
+    t.plan(sample(150,28,7000,"network"),7000);
+    check(t.plan(sample(0,34,9200,"fused"),9200)==null,"never preview unstable jumping fix");
+    t=new WalkFix(0);
+    t.plan(sample(0,63,5000,"network"),5000);
+    check(t.plan(sample(1,61,9001,"network"),9001)==null&&t.approximate(9400)==null,"large errors do not plan");
+    t.plan(sample(1,35,10000,"network"),10000);
+    check(t.plan(sample(3,35,11400,"network"),11400)==null,"closely spaced samples do not suffice");
+    check(t.plan(sample(1,35,12300,"network"),12300)!=null,"stable pair permits preview");
+    JSONObject card=new JSONObject(LiveFrame.preview("示範公園",grid(),35));
+    check(card.getJSONArray("rows").getString(1).contains("35 公尺")&&card.getInt("pg")==0,"coarse precision visible without arrow");
+    check(new JSONObject(LiveFrame.preview("示範公園",grid(),5)).getJSONArray("rows").getString(1).equals("路線已備妥"),"precise preview");
+    Tracker fresh=new Tracker(grid());
+    fresh.fix(p(0,0),25.1,100);
+    check(fresh.view==null&&fresh.poor&&fresh.percent()==0,"preview accuracy never supports walking");
+    fresh.fix(p(0,0),24,1300);
+    check(fresh.view!=null&&!fresh.poor,"accurate fix automatically resumes");
+  }
   static void run()throws Exception{
+    fixes();
     reject(()->new Point(100,0),"invalid latitude");
     reject(()->new Point(30,Double.NaN),"NaN rejected");
     reject(()->new Point(30,-181),"longitude bounds");
@@ -82,7 +129,7 @@ final class WalkRouteTest {
     check(t.view.road.equals("示範路"),"road extraction");
     JSONObject frame=t.view.fields(false,15);
     check(frame.length()==6&&!frame.has("origin")&&!frame.has("destination")&&!frame.has("lat")&&!frame.has("route"),"lens contains one maneuver");
-    check(!t.expired(15999)&&t.expired(16000),"freshness relative to fix");
+    check(!t.expired(8999)&&t.expired(9000),"8s freshness relative to fix, including sensor delay");
     t.fix(p(0,30),6,21000);
     check(t.view.distance.equals("90 公尺")&&t.percent()==11,"GPS progress");
     t.fix(p(0,14),6,20000);
@@ -100,6 +147,8 @@ final class WalkRouteTest {
     check(t.current==2&&t.view.action.equals("前往終點")&&!t.arrived,"final leg is not arrival");
     t.fix(p(100,165),5,197000);
     check(t.view==null&&!t.arrived&&t.percent()<100,"one near fix insufficient");
+    t.fix(p(100,165),5,197050);
+    check(t.view==null&&!t.arrived,"fused repeat does not count twice for arrival");
     t.fix(p(100,169),5,199000);
     check(t.arrived&&t.view.action.equals("已抵達")&&t.percent()==100,"arrival confirmed");
     t.fix(p(0,0),6,210000);check(t.arrived,"arrival is terminal");

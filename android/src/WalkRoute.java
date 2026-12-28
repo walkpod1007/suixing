@@ -153,17 +153,17 @@ final class WalkRoute {
   static final class Tracker {
     final WalkRoute route;
     int current,misses,arrivals;
-    long lastFix=-1,goodAt=-1;
+    long lastFix=-1,goodAt=-1,nearSince=-1;
     double progress;
     boolean arrived,offRoute,poor;
     String status="請先確認起步方向";
     NavStep view;
     Tracker(WalkRoute plan){route=plan;}
-    void uncertain(String reason){poor=true;status=reason;arrivals=0;view=null;}
+    void uncertain(String reason){poor=true;status=reason;arrivals=0;nearSince=-1;view=null;}
     void fix(Point point,double accuracy,long elapsed){
       if(arrived||elapsed<=lastFix)return;
       lastFix=elapsed;
-      if(!Double.isFinite(accuracy)||accuracy<=0||accuracy>25){
+      if(!Double.isFinite(accuracy)||accuracy<=0||accuracy>WalkFix.GUIDE_METERS){
         misses=0;uncertain("定位精度不足，請到空曠處");return;
       }
       double search=goodAt<0?85:Math.min(200,Math.max(32,4*(elapsed-goodAt)/1000d+14));
@@ -186,7 +186,10 @@ final class WalkRoute {
       }
       double left=route.total-progress;
       boolean near=left<=13&&accuracy<=16&&point.meters(route.last)<=Math.max(10,accuracy);
-      arrivals=near?arrivals+1:0;
+      // GPS and fused can deliver the same arrival less than a second apart.
+      if(!near){arrivals=0;nearSince=-1;}
+      else if(nearSince<0||elapsed-nearSince>=WalkFix.FRESH_MS){arrivals=1;nearSince=elapsed;}
+      else if(elapsed-nearSince>=1000)arrivals++;
       if(arrivals>=2){
         arrived=true;status="已抵達附近，請確認所在位置";view=NavStep.forManeuver("DESTINATION","",0);return;
       }
@@ -202,7 +205,7 @@ final class WalkRoute {
       status=next.words.isEmpty()?"請查看手機地圖":next.words;
       view=NavStep.forManeuver(next.type,next.words,Math.max(0,next.start-progress));
     }
-    boolean expired(long now){return goodAt<0||now-goodAt>=15000;}
+    boolean expired(long now){return goodAt<0||now-goodAt>=WalkFix.FRESH_MS;}
     int percent(){return arrived?100:(int)Math.min(99,100*progress/route.total);}
   }
 }

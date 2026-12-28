@@ -47,6 +47,10 @@ final class AgentServer implements AutoCloseable {
     String lensApp();
     default String legacyApp(){return "";}
     default boolean readerUnlocked(){return false;}
+    default String routeProgress(){return "";}
+    default NativeSpeech.Result nativeSpeech(String text,String session,int order,String prior){
+      return NativeSpeech.direct(text);
+    }
     default String panel(String preferred)throws Exception{return null;}
     default String pad(String action,int key,int order,String text)throws Exception{return LiveFrame.closed("請更新隨行","雙擊繼續提問");}
     default String caption(boolean close,String text)throws Exception{return LiveFrame.closed("字幕串接未開啟","請先在 Pixel 確認");}
@@ -308,6 +312,22 @@ final class AgentServer implements AutoCloseable {
     if(reply.end)write(out,"event: spare.action\ndata: {\"type\":\"end_conversation\"}\n\n");
     write(out,"data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
   }
+  private Reply awaitRoute(OutputStream out,CompletableFuture<Reply> result)throws Exception{
+    long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(70);
+    String last="";
+    for(;;){
+      long left=until-System.nanoTime();
+      if(left<=0||closed)throw new TimeoutException();
+      try{return result.get(Math.min(left,TimeUnit.SECONDS.toNanos(3)),TimeUnit.NANOSECONDS);}
+      catch(TimeoutException waiting){
+        String hint=handler.routeProgress();
+        if(!hint.isEmpty()&&!hint.equals(last)&&!result.isDone()){
+          write(out,"event: spare.action\ndata: {\"type\":\"progress\",\"text\":"+JSONObject.quote(hint)+"}\n\n");
+          last=hint;
+        }
+      }
+    }
+  }
   private static final class EventStream {
     final Socket socket;
     final BlockingQueue<String> events=new ArrayBlockingQueue<>(3);
@@ -374,6 +394,25 @@ final class AgentServer implements AutoCloseable {
     String purpose=h.getOrDefault("x-spare-purpose","chat");
     if(!purpose.matches("chat|assistant|conversation|voice"))return false;
     return extra==null||extra.optString("purpose","chat").matches("chat|assistant|conversation|voice");
+  }
+  private NativeSpeech.Result nativeSpeech(String text,JSONObject req,Map<String,String> h)throws JSONException{
+    JSONObject meta=req.optJSONObject("spare");
+    String header=h.getOrDefault("x-spare-session","").trim();
+    String tag=meta==null?"":meta.optString("session","").trim();
+    int order=meta==null?0:Math.max(0,meta.optInt("turn",0));
+    String key=header.isEmpty()?tag:header;
+    if(!header.isEmpty()&&!tag.isEmpty()&&!header.equals(tag))key=header+"\n"+tag;
+    String prior="";
+    if(key.isEmpty()){
+      JSONArray a=req.getJSONArray("messages");
+      for(int i=a.length()-2;i>=0;i--){
+        JSONObject item=a.optJSONObject(i);
+        if(item!=null&&"user".equals(item.optString("role"))){
+          prior=Command.clean(item.optString("content",""));break;
+        }
+      }
+    }
+    return handler.nativeSpeech(text,key,order,prior);
   }
   // One more utterance can arrive while the native app finishes a rich answer.
   // Keep the second SSE stream alive. If Spare cancels it, never run a stale command.
@@ -548,15 +587,6 @@ final class AgentServer implements AutoCloseable {
         String text=latest(req);
         boolean check="1".equals(h.get("x-field-check"))&&CHECK_TEXT.equals(text);
         started=true;sse(out);
-        boolean echo=!check&&handler.captions();
-        JSONObject meta=req.optJSONObject("spare");
-        boolean followUp=echo&&((meta!=null&&meta.optInt("turn",1)>1)||req.getJSONArray("messages").length()>1);
-        if(echo){
-          flow(out,transcript(text));
-          movieText(Taiwan.spoken(text),true,false);
-          handler.state(followUp?"caption_next":"caption");
-        }
-        long until=echo?System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Math.min(1800,650+text.length()*34L)):0;
         boolean acquired=turn.tryAcquire(0,TimeUnit.MILLISECONDS);
         if(!acquired&&!check&&waiting.tryAcquire()){
           handler.state("waiting");
@@ -571,11 +601,33 @@ final class AgentServer implements AutoCloseable {
         try{
           // Verify the reply socket after waiting, before executing any phone command.
           write(out,": working\n\n");
+          boolean echo=!check&&handler.captions();
+          JSONObject meta=req.optJSONObject("spare");
+          boolean followUp=echo&&((meta!=null&&meta.optInt("turn",1)>1)||req.getJSONArray("messages").length()>1);
+          NativeSpeech.Result phrase=check?NativeSpeech.direct(text):nativeSpeech(text,req,h);
+          if(!phrase.notice.isEmpty()){
+            if(phrase.listen){
+              if(echo){
+                flow(out,transcript(text));
+                handler.state(followUp?"caption_next":"caption");
+              }
+              write(out,"event: spare.action\ndata: {\"type\":\"keep_listening\",\"seconds\":"+NativeSpeech.LISTEN_SECONDS+"}\n\n");
+            }
+            answer(out,phrase.listen?Reply.listen(phrase.notice):new Reply(phrase.notice,"","",true),false,false);
+            handler.state(phrase.listen?"phrase_pending":"phrase_stop");return;
+          }
+          String utterance=phrase.text;
+          if(echo){
+            flow(out,transcript(utterance));
+            movieText(Taiwan.spoken(utterance),true,false);
+            handler.state(followUp?"caption_next":"caption");
+          }
+          long until=echo?System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Math.min(1800,650+utterance.length()*34L)):0;
           ScheduledFuture<?> ping=heartbeat.scheduleAtFixedRate(()->{
             try{write(out,": ping\n\n");}catch(IOException gone){try{s.close();}catch(IOException ignored){}}
           },6,6,TimeUnit.SECONDS);
           Reply reply;boolean[] emitted={false};
-          try{reply=handler.turn(text,part->{
+          try{reply=handler.turn(utterance,part->{
             if(closed)throw new IOException();
             if(!emitted[0])waitForCaption(until);
             flow(out,part);
@@ -588,7 +640,7 @@ final class AgentServer implements AutoCloseable {
               waitForCaption(until);flow(out,reply.text+"\n\n");
               if(!check)movieText(reply.text,false,false);
               emitted[0]=false;
-              reply=reply.preview.get(55,TimeUnit.SECONDS);
+              reply=awaitRoute(out,reply.preview);
               if(!handler.readerUnlocked())reply=Reply.failure("請解鎖手機再查看路線。");
             }
           }catch(TimeoutException e){reply=Reply.failure("等待路線逾時。請說「結束導航」後再試。");}
@@ -835,6 +887,7 @@ final class AgentServer implements AutoCloseable {
     if(!handler.readerUnlocked())return lockedPage();
     if(t==null||(!"0".equals(parts[0])&&!t.id.equals(parts[0])))
       return LensReader.notice("idle","隨行對話\n雙擊表冠，說出問題").toString();
+    if(t.transientPrompt())t.routeProgress(handler.routeProgress());
     return t.view(requested,dense).toString();
   }
   private synchronized String askTalk(JSONObject req,boolean dense)throws Exception{

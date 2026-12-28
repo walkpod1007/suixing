@@ -141,7 +141,7 @@ function makePractice(install,layout,names,lines){
     const item=lines[stage];
     if(!pending.spoken){
       // A single sample sentence includes its internal two-second pause.
-      if((part>0||allowAuto)&&ms-at>=(part?2000:2600))say();
+      if((part>0||allowAuto)&&ms-at>=(part?4000:2600))say();
       return;
     }
     if(ms<ends)return;

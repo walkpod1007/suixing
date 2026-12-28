@@ -75,6 +75,21 @@ public final class TestEndpoint extends ContentProvider {
       }catch(Exception e){b.putString("value","failed");}
     }
     if(method.equals("stopdemo"))MapLens.main.post(MapLens::endDemo);
+    if(method.matches("fixture_fix_(old|speed)")){
+      if(!("com.dog3c."+"fielddemo").equals(getContext().getPackageName()))throw new SecurityException();
+      // Feed fixed synthetic observations only to our already active emulator trip.
+      final WalkService s=WalkService.active;
+      if(s==null||!s.tracking)throw new IllegalStateException();
+      new Handler(Looper.getMainLooper()).post(()->{
+        android.location.Location sample=new android.location.Location("gps");
+        sample.setLatitude(1);sample.setLongitude(1);
+        sample.setAccuracy(6);
+        sample.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos()-(method.endsWith("old")?12000000000L:0L));
+        if(method.endsWith("speed"))sample.setSpeed(12f);
+        s.onLocationChanged(sample);
+      });
+      b.putString("value","queued");return b;
+    }
     if(method.equals("routes_on")||method.equals("routes_off")){
       long id=Binder.clearCallingIdentity();
       try{

@@ -69,5 +69,6 @@ assert.equal(await page.locator('#count').textContent(),'已記錄 0 / 6');
 page.removeListener('request',hit);assert.equal(net,0);
 console.log('6 field checks, no outgoing results, optional tab state and reset OK');
 await page.setViewportSize({width:1300,height:940});
+if(!process.argv[2])await import('./practice.mjs');
 await page.goto(new URL('practice.html',origin).href);await page.screenshot({path:path.join(images,prefix+'-practice.png')});console.log('practice',await page.locator('#primary').innerText());await page.locator('#primary').click();console.log('next',await page.locator('#primary').innerText());console.log('errors',JSON.stringify(errors));if(errors.length)throw Error('browser errors')
 }finally{await brows.close();server.close()}})().catch(e=>{console.error(e.message.slice(0,690));process.exitCode=1;server.close()})

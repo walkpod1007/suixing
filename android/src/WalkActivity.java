@@ -128,19 +128,26 @@ public final class WalkActivity extends Activity {
     emptyTarget=dest.isEmpty();address.setVisibility(emptyTarget?View.VISIBLE:View.GONE);
     info.setText(route==null?"從目前位置出發":route.summary());
     NavStep now=guiding?MapLens.step():null;
-    preview.update(now,false);
+    boolean retryFix=s==null&&!waiting&&!emptyTarget&&!WalkService.lastMessage.isEmpty()&&"no_fix".equals(WalkService.result);
+    preview.update(now,false,retryFix);
     bar.setVisibility(tracker==null?View.GONE:View.VISIBLE);if(tracker!=null)bar.setProgress(tracker.percent());
     status.setText(s==null?waiting?"正在啟動定位…":WalkService.lastMessage.isEmpty()?emptyTarget?"也可在鏡片雙擊說「導航到台北車站」。":"請確認上方的目的地。":WalkService.lastMessage:s.status);
-    if(tracker!=null&&tracker.arrived)instruction.setText("已停止定位。");
+    if(s!=null&&s.state==WalkService.Phase.LOCATING)
+      status.setText(WalkService.errorMeters>0?"正在等候更穩定的位置。":s.positionHint);
+    if(s!=null&&s.state==WalkService.Phase.READY&&s.approximate())
+      status.setText("請先核對起點和目的地。");
+    if(retryFix)instruction.setText("目的地已保留。按「再定位一次」即可重新規劃。");
+    else if(tracker!=null&&tracker.arrived)instruction.setText("已停止定位。");
     else if(tracker!=null)instruction.setText("剩餘約 "+NavStep.meters(Math.max(0,route.total-tracker.progress))+"   ·   "+(tracker.current+1)+" / "+route.steps.size()+" 段");
-    else if(route!=null)instruction.setText("起步　"+route.steps.get(0).words);
+    else if(route!=null)instruction.setText(s.approximate()?"概略路線。開始步行後，誤差在 "+WalkFix.GUIDE_METERS+" 公尺內且符合路線才顯示箭頭。":"起步　"+route.steps.get(0).words);
+    else if(s!=null)instruction.setText(s.state==WalkService.Phase.LOCATING?"優先等候精確位置。訊號較弱時，只顯示概略路線。":"規劃中，定位已暫停。");
     else instruction.setText("按下規劃後會把起點和目的地傳給 Google。用眼鏡可直接說「導航到」加地點，等聽寫確認後再說「確認規劃」。");
     if(s!=null)shownUntil=0;
     screen.setText(MapLens.activeDisplay()?"●  鏡片頁已接上":"在眼鏡開啟「隨行」或「隨行導航」。");
     boolean ready=s!=null&&s.state==WalkService.Phase.READY;
     boolean restart=guiding&&tracker!=null&&tracker.offRoute&&!tracker.arrived;
     primary.setVisibility((ready||restart||s==null)?View.VISIBLE:View.GONE);
-    primary.setText(ready?"確認路線，開始步行":restart?"以目前位置重新規劃":"使用所在位置規劃");
+    primary.setText(ready?"確認路線，開始步行":restart?"以目前位置重新規劃":retryFix?"再定位一次":"使用所在位置規劃");
     primary.setEnabled(!waiting);primary.setAlpha(waiting?.5f:1f);
     secondary.setText(s==null?"返回":guiding?"停止步行導航":"取消行程");
     detail.setText((route!=null&&!route.warnings.isEmpty()?route.warnings+"\n":"")+

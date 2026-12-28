@@ -117,7 +117,12 @@ public final class PhoneTest {
     java.util.concurrent.CompletableFuture<AgentServer.Reply> future=new java.util.concurrent.CompletableFuture<>();
     p.complete(AgentServer.Reply.locating(future));
     check(p.view(0,true).optString("mode").equals("live")&&!p.allowNext("322"),"no microphone while GPS pending");
+    p.routeProgress("誤差約 35 公尺，正在核對起點　·　已等 7 秒");
+    JSONObject locating=p.view(0,true);
+    check(locating.getJSONArray("rows").getString(2).contains("35 公尺")&&locating.getJSONArray("rows").getString(3).equals("已等 7 秒"),"live position without leaving the current page");
     future.complete(AgentServer.Reply.prompt("路線已備妥，請說開始步行"));
+    p.routeProgress("已經過期");
+    check(!p.view(0,true).toString().contains("已經過期"),"finished preview cannot be overwritten");
     check(p.view(0,true).optString("mode").equals("done")&&p.allowNext("322")&&!p.allowNext("322"),"same preview ticket gets one start prompt");
   }
   static void media()throws Exception{
@@ -387,6 +392,10 @@ public final class PhoneTest {
       check(frame.length()==7&&frame.getString("info").matches("[0-9]{17}n")&&frame.getString("tag").equals("177"),"7-field navigation page");
       check(frame.getString("r0").contains("示範"),"never confuse synthetic navigation and real directions");
     }
+    JSONObject progress=NavStep.demo().fields(false,10).put("segment",128).put("segments",276).put("percent",48).put("remaining","610 公尺").put("accuracy",24);
+    String row=new JSONObject(LiveFrame.route(progress)).getJSONArray("rows").getString(3);
+    check(row.contains("48%")&&row.contains("誤差約 24 m"),"progress has measured uncertainty");
+    check(!LiveFrame.route(progress.put("accuracy",50)).contains("誤差"),"do not decorate an invalid guidance fix");
     check(LiveFrame.route(NavStep.idle())==null&&LiveFrame.route(NavStep.demo().fields(false,0))==null,"no stale directions");
     JSONObject p=new JSONObject(AgentServer.flat(LiveFrame.transcript("book",182,32,"即時筆記","32 段","新資料🦒".repeat(180)+"最後一句","單擊停止"),"44",true));
     for(int i=0;i<5;i++)check(b(p.getString("r"+i)).length<=63,"UTF-8 limit in each row");
@@ -474,7 +483,11 @@ public final class PhoneTest {
     AtomicReference<String> navClient=new AtomicReference<>("test.nav");
     AtomicLong prepared=new AtomicLong();
     AtomicReference<String> translated=new AtomicReference<>("");
+    NativeSpeech fragments=new NativeSpeech();
     AgentServer.Handler handler=new AgentServer.Handler(){
+      public NativeSpeech.Result nativeSpeech(String text,String session,int turn,String prior){
+        return fragments.accept(text,session,turn,prior,System.nanoTime()/1000000L,s->Command.parse(s,"英文","walking").kind);
+      }
       public long preparedTranslation(){return prepared.get();}
       public String captionReady(String tag,boolean clear){return clear&&tag.equals("781")?"ja":"";}
       public String firstTranslation(long selection,int key,String phrase)throws Exception{
@@ -490,6 +503,7 @@ public final class PhoneTest {
       public String legacyApp(){return LEGACY;}
       public String lensApp(){return navClient.get();}
       public JSONObject navigation(){return NavStep.demo().fields(true,10);}
+      public String routeProgress(){return "誤差約 38 公尺，正在核對起點";}
       public void state(String v){
         if(v.equals("live"))live.countDown();
         if(v.equals("waiting"))secondQueued.countDown();
@@ -506,6 +520,11 @@ public final class PhoneTest {
           return new AgentServer.Reply("收到"+text);
         }
         if(probe){sink.delta("連線");sink.delta("成功");return new AgentServer.Reply("連線成功");}
+        if(text.equals("慢速路線測試")){
+          CompletableFuture<AgentServer.Reply> plan=new CompletableFuture<>();
+          CompletableFuture.delayedExecutor(4300,TimeUnit.MILLISECONDS).execute(()->plan.complete(AgentServer.Reply.prompt("路線已備妥")));
+          return AgentServer.Reply.locating(plan);
+        }
         if(text.equals("那日本呢？")){sink.delta("東京。");return new AgentServer.Reply("東京。");}
         if(text.equals("台湾的首都是哪里？")){sink.delta("台北。");return new AgentServer.Reply("台北。");}
         if(text.startsWith("我想問的是現在日本"))return new AgentServer.Reply("回答分很多行。".repeat(19));
@@ -585,6 +604,26 @@ public final class PhoneTest {
       for(int i=0;i<50&&calls.get()!=3;i++)Thread.sleep(20);
       post("/v1/spare/app/ask",app,appAuth);
       check(calls.get()==3,"deduplicate app polling");
+      String sessionHeader="X-Spare-Session: native-small-window\r\n";
+      String head=post(CHAT,chat("我想問一下。"),sessionHeader);
+      check(head.contains("keep_listening")&&head.contains("\"seconds\":45")&&!head.contains("end_conversation")
+          &&speech(head).contains("接著說")&&head.endsWith("data: [DONE]\n\n")&&calls.get()==3,"prompt without model");
+      String together=post(CHAT,chat("京都有哪些景點？"),sessionHeader);
+      check(last.get().equals("我想問一下京都有哪些景點？")&&calls.get()==4&&
+          speech(together).startsWith(AgentServer.transcript(last.get())),"native ASR fragments committed together");
+      String startManual=post(CHAT,chat("先聽我說"),sessionHeader);
+      String nextManual=post(CHAT,chat("日本有下雪嗎？"),sessionHeader);
+      check(startManual.contains("keep_listening")&&nextManual.contains("keep_listening")&&calls.get()==4,"manual waits after a complete phrase");
+      String cancelManual=post(CHAT,chat("取消"),sessionHeader);
+      check(cancelManual.contains("end_conversation")&&calls.get()==4&&!fragments.pending(),"cancel manual without sending");
+      String aMeta=new JSONObject(chat("請幫我查一下")).put("spare",new JSONObject().put("session","sg-test").put("turn",1)).toString();
+      String bMeta=new JSONObject(chat("札幌")).put("spare",new JSONObject().put("session","sg-test").put("turn",2)).toString();
+      post(CHAT,aMeta,"");post(CHAT,bMeta,"");
+      check(calls.get()==5&&last.get().equals("請幫我查一下札幌"),"session metadata when no HTTP header");
+      String delayedPlan=post(CHAT,chat("慢速路線測試"),sessionHeader);
+      int beforePlan=delayedPlan.indexOf("正在定位"),meterAt=delayedPlan.indexOf("誤差約 38 公尺"),routeAt=delayedPlan.indexOf("路線已備妥");
+      check(beforePlan>0&&meterAt>beforePlan&&routeAt>meterAt&&delayedPlan.contains("\"type\":\"progress\""),"native progress precedes route");
+      check(!speech(delayedPlan).contains("誤差約")&&!delayedPlan.contains("end_conversation")&&delayedPlan.endsWith("data: [DONE]\n\n"),"silent status without closing the next turn");
       check(post("/v1/spare/app/ask","{\"app\":\""+LEGACY+"\",\"arg\":\"16.1\"}",appAuth).contains("404"),"no mismatched result");
       String voicePath="/v1/spare/app/talk",voiceHeader="X-Spare-App: "+SAMPLE.talk+"\r\n";
       String capUrl="/v1/spare/app/caption/part",capHeader="X-Spare-App: "+SAMPLE.caption+"\r\n";
@@ -958,6 +997,6 @@ public final class PhoneTest {
     check(text.equals("回答成功。")&&chunks.equals(Arrays.asList("回答","成功。")),"model stream");
     try{ModelStream.read(new ByteArrayInputStream(b(frames)),part->{});throw new AssertionError("truncated");}catch(EOFException ok){checks++;}
     try{ModelStream.read(new ByteArrayInputStream(b("data: {\"type\":\"error\"}\n\n")),part->{});throw new AssertionError("refusal");}catch(IOException ok){checks++;}
-    media();commands();spokenPlaces();panelTests();audioTests();navigation();WalkRouteTest.run();TalkTest.run();runServer();System.out.println(checks+" checks passed");
+    media();commands();spokenPlaces();panelTests();audioTests();navigation();WalkRouteTest.run();NativeSpeechTest.run();TalkTest.run();runServer();System.out.println(checks+" checks passed");
   }
 }
