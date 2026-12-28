@@ -8,13 +8,15 @@ extern void vosk_set_log_level(int);
 extern VoskModel *vosk_model_new(const char *);
 extern void vosk_model_free(VoskModel *);
 extern VoskRecognizer *vosk_recognizer_new(VoskModel *, float);
+extern VoskRecognizer *vosk_recognizer_new_grm(VoskModel *, float, const char *);
+extern void vosk_recognizer_set_words(VoskRecognizer *, int);
 extern void vosk_recognizer_free(VoskRecognizer *);
 extern int vosk_recognizer_accept_waveform(VoskRecognizer *,const char *,int);
 extern const char *vosk_recognizer_partial_result(VoskRecognizer *);
 extern const char *vosk_recognizer_result(VoskRecognizer *);
 extern const char *vosk_recognizer_final_result(VoskRecognizer *);
 #define S(name) Java_com_dog3c_field_OfflineVoice_##name
-JNIEXPORT jlong JNICALL S(openNative)(JNIEnv *env,jclass cls,jstring path){
+JNIEXPORT jlong JNICALL S(openNative)(JNIEnv *env,jclass cls,jstring path,jstring grammar){
   if(!path)return 0;
   const char *name=(*env)->GetStringUTFChars(env,path,NULL);
   if(!name)return 0;
@@ -22,7 +24,15 @@ JNIEXPORT jlong JNICALL S(openNative)(JNIEnv *env,jclass cls,jstring path){
   VoskModel *model=vosk_model_new(name);
   (*env)->ReleaseStringUTFChars(env,path,name);
   if(!model)return 0;
-  VoskRecognizer *rec=vosk_recognizer_new(model,16000.0f);
+  VoskRecognizer *rec=NULL;
+  if(grammar){
+    const char *words=(*env)->GetStringUTFChars(env,grammar,NULL);
+    if(words){
+      rec=vosk_recognizer_new_grm(model,16000.0f,words);
+      (*env)->ReleaseStringUTFChars(env,grammar,words);
+      if(rec)vosk_recognizer_set_words(rec,1);
+    }
+  }else rec=vosk_recognizer_new(model,16000.0f);
   vosk_model_free(model); // The recognizer retains a reference.
   return (jlong)(intptr_t)rec;
 }

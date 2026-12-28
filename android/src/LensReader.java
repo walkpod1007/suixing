@@ -15,6 +15,8 @@ final class LensReader {
     private List<String> question;
     private String text="";
     private boolean dense,eligible,lastPage;
+    private boolean transientPrompt;
+    private long promptedAt;
     private String tool="";
     private List<String> answer=Collections.emptyList();
     private String state="wait";
@@ -44,10 +46,29 @@ final class LensReader {
       if(answer.isEmpty()){error=true;this.text="請在 Pixel 查看本次回答。";answer=Collections.singletonList(this.text);}
       live=null;state=error?"error":"done";
     }
+    synchronized boolean transientPrompt(){return transientPrompt;}
+    // A prompt is explicitly marked by the local router. A generated answer
+    // can never select a navigation screen or request a destination.
+    synchronized void complete(AgentServer.Reply reply){
+      if(reply.preview!=null){
+        transientPrompt=true;eligible=false;tool="";
+        delta(reply.text);
+        reply.preview.whenComplete((result,error)->complete(error==null&&result!=null?result:
+          AgentServer.Reply.failure("規劃未完成，請重新說目的地。")));
+        return;
+      }
+      if(reply.listenNext){
+        transientPrompt=true;tool="";eligible=dense;promptedAt=System.nanoTime();
+      }else if(reply.end&&"nav".equals(reply.icon))eligible=false;
+      complete(reply.text,"alert".equals(reply.icon));
+    }
     synchronized String panel(String requested){
       return id.equals(requested)&&"done".equals(state)&&System.nanoTime()-born<TimeUnit.MINUTES.toNanos(2)?tool:"";
     }
-    boolean expired(){return System.nanoTime()-born>LIFE;}
+    synchronized boolean expired(){
+      long now=System.nanoTime();
+      return now-born>LIFE||(promptedAt!=0&&now-promptedAt>=TimeUnit.MILLISECONDS.toNanos(VoiceRoute.LIMIT_MS));
+    }
     synchronized boolean failed(){return "error".equals(state);}
     // A turn that crosses midnight may finish on its own page. A fresh open
     // must not replay yesterday. Only a zero key denotes a new open.
@@ -55,7 +76,10 @@ final class LensReader {
       return !expired()&&(!"0".equals(requested)||Talk.day(now).equals(day));
     }
     synchronized boolean allowNext(String expected){
-      if(!expected.equals(id)||!eligible||!lastPage||!"done".equals(state)||!available("0",System.currentTimeMillis()))return false;
+      // The final page belongs to the active ticket, even if the date changed
+      // while Gemini was answering. A newly opened reader still uses key zero.
+      if(!id.equals(expected)||"0".equals(expected)||!eligible||!lastPage||!"done".equals(state)
+          ||!available(expected,System.currentTimeMillis()))return false;
       eligible=false;return true;
     }
     JSONObject view(int requested)throws JSONException{return view(requested,false);}

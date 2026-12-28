@@ -25,6 +25,13 @@ final class LiveFrame {
   static String waiting(String title,String hint)throws JSONException{
     return packet("navigation",0,0,4,0,"Google Maps",title,hint,"請看 Pixel 確認","雙擊可提問");
   }
+  static String planning(String title,String hint)throws JSONException{
+    return packet("navigation",0,0,4,0,"Google Maps",title,hint,"","雙擊可說話");
+  }
+  static String preview(String name,WalkRoute route)throws JSONException{
+    return packet("navigation",0,0,4,0,"Google Maps  ·  步行","路線已備妥",Taiwan.spoken(name),
+        route.summary(),"雙擊說「開始步行」");
+  }
   static String route(JSONObject step)throws JSONException{
     String mode=step.optString("mode");int d=step.optInt("dir",0),seconds=step.optInt("ttl",0);
     if(!mode.matches("demo|route")||d<1||d>10||seconds<1||step.optString("turn","").trim().isEmpty())return null;

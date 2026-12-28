@@ -26,9 +26,18 @@ final class AgentServer implements AutoCloseable {
   }
   static final class Reply {
     final String text,icon,title;
-    final boolean end;
+    final boolean end,listenNext;
+    final CompletableFuture<Reply> preview;
     Reply(String text){this(text,"","",false);}
-    Reply(String text,String icon,String title,boolean end){this.text=text;this.icon=icon;this.title=title;this.end=end;}
+    Reply(String text,String icon,String title,boolean end){this(text,icon,title,end,false,null);}
+    private Reply(String text,String icon,String title,boolean end,boolean follow,CompletableFuture<Reply> preview){
+      this.text=text;this.icon=icon;this.title=title;this.end=end;listenNext=follow;this.preview=preview;
+    }
+    static Reply prompt(String text){return new Reply(text,"nav","隨行導航",false,true,null);}
+    static Reply listen(String text){return new Reply(text,"","",false,true,null);}
+    static Reply locating(CompletableFuture<Reply> preview){
+      return new Reply("Google Maps　·　步行\n正在定位，請在空曠處稍候。\n路線備妥後再說「開始步行」。","nav","隨行導航",true,false,preview);
+    }
     static Reply failure(String text){return new Reply(text,"alert","隨行",true);}
   }
   interface Handler {
@@ -52,6 +61,8 @@ final class AgentServer implements AutoCloseable {
     JSONObject navigation()throws JSONException;
     void state(String action);
     Reply turn(String utterance,ModelStream.Sink sink,boolean check) throws Exception;
+    default Reply readerTurn(String app,String words,ModelStream.Sink sink)throws Exception{return turn(words,sink,false);}
+    default void cancelDestination(){}
   }
   private final ThreadPoolExecutor workers=new ThreadPoolExecutor(0,7,25,TimeUnit.SECONDS,new SynchronousQueue<>());
   private final ExecutorService pageWorker=Executors.newSingleThreadExecutor();
@@ -72,7 +83,7 @@ final class AgentServer implements AutoCloseable {
   volatile String readerRoute="none";
   volatile String readerView="none";
   volatile int readyCount,partCount,joinedCount;
-  synchronized void clearReading(){draft=null;lastJoinedTicket=0;reading=null;page=null;resetProjection();}
+  synchronized void clearReading(){draft=null;lastJoinedTicket=0;reading=null;page=null;handler.cancelDestination();resetProjection();}
   // Pixel owns the text. The only payload cached by Spare is a short changing reference.
   private LensReader.Turn projection;
   private int nextProjection=98000+new java.security.SecureRandom().nextInt(1999);
@@ -337,7 +348,7 @@ final class AgentServer implements AutoCloseable {
     try{return push("spare.say",new JSONObject().put("text",Command.clip(text,180)).put("listen",false));}
     catch(JSONException e){return "failed";}
   }
-  // Only invoked by an explicit tap on the phone. No automatic mic activation.
+  // An explicit phone tap or an isolated keyword in opt-in local standby.
   String listenOnGlasses(){
     try{return push("spare.say",new JSONObject().put("text","請說，我在聽。").put("listen",true));}
     catch(JSONException e){return "failed";}
@@ -570,7 +581,18 @@ final class AgentServer implements AutoCloseable {
             flow(out,part);
             if(!check)movieText(part,false,emitted[0]);
             emitted[0]=true;
-          },check);}catch(Exception e){reply=Reply.failure("這次沒有完成，請再說一次。");}
+          },check);
+            // The native assistant has no HUD poll. Keep its reply stream
+            // open for the preview so "開始步行" works without the phone.
+            if(reply.preview!=null){
+              waitForCaption(until);flow(out,reply.text+"\n\n");
+              if(!check)movieText(reply.text,false,false);
+              emitted[0]=false;
+              reply=reply.preview.get(55,TimeUnit.SECONDS);
+              if(!handler.readerUnlocked())reply=Reply.failure("請解鎖手機再查看路線。");
+            }
+          }catch(TimeoutException e){reply=Reply.failure("等待路線逾時。請說「結束導航」後再試。");}
+          catch(Exception e){reply=Reply.failure("這次沒有完成，請再說一次。");}
           finally{ping.cancel(false);}
           if(!closed){
             if(!emitted[0])waitForCaption(until);
@@ -638,13 +660,13 @@ final class AgentServer implements AutoCloseable {
   // Spare ends an individual utterance on a short silence. Hold its full
   // transcript locally. Only an explicit finish from this lens can run a turn.
   private static final class Draft {
-    final String key;
+    final String key,app;
     final long translation;
     final long born=System.nanoTime();
     long last=born;
     final ArrayList<String> parts=new ArrayList<>();
     String phrase="";
-    Draft(String id,long selection){key=id;translation=selection;}
+    Draft(String id,long selection,String source){key=id;translation=selection;app=source;}
     boolean stale(long now){
       return now-last>TimeUnit.SECONDS.toNanos(48)||now-born>TimeUnit.MINUTES.toNanos(4);
     }
@@ -691,13 +713,14 @@ final class AgentServer implements AutoCloseable {
     int token=Integer.parseInt(arg),number=token/100000,id=token%100000;
     if(id==0||id==99999||number>64)throw new Bad(400);
     String key=Integer.toString(id);
+    String app=req.getString("app");
     boolean adding=route.equals("part");
     if(adding?!(req.opt("text") instanceof String):req.has("text"))throw new Bad(400);
     if(!handler.readerUnlocked()){draft=null;return lockedPage();}
     expireDraft();
     if(adding)resetProjection();
     if(route.equals("discard")){
-      if(draft!=null&&draft.key.equals(key)){draft=null;readerView="paused";}
+      if(draft!=null&&draft.key.equals(key)&&draft.app.equals(app)){draft=null;readerView="paused";handler.cancelDestination();}
       return LensReader.notice("stop","已取消").toString();
     }
     if(!adding){
@@ -705,7 +728,7 @@ final class AgentServer implements AutoCloseable {
       LensReader.Turn current=reading;
       if(draft==null&&token==lastJoinedTicket&&current!=null&&current.id.equals(key)&&!current.expired())
         return current.view(0,true).toString();
-      if(draft==null||!draft.key.equals(key))return draftError("這一句已取消，請重新提問。");
+      if(draft==null||!draft.key.equals(key)||!draft.app.equals(app))return draftError("這一句已取消，請重新提問。");
       // The last recognizer result raced with the end-of-speech control.
       // Return that newer draft for one more pause, never cut it off.
       if(number<draft.parts.size())return draft.preview();
@@ -716,20 +739,23 @@ final class AgentServer implements AutoCloseable {
       // An utterance that was reserved for translation must never fall through
       // to a chat, notebook or Android action if the phone cancels mid-sentence.
       if(selection!=0||handler.preparedTranslation()!=0){
+        handler.cancelDestination();
         lastJoinedTicket=0;readerView="interpreting";
         if(selection==0||!"commit".equals(route))return LiveFrame.closed("已切換模式","請雙擊後重新說一次");
         return handler.firstTranslation(selection,id,phrase);
       }
       Command instruction=Command.parse(phrase,"繁體中文","walking");
       if("commit".equals(route)&&instruction.kind==Command.Kind.INTERPRET){
+        handler.cancelDestination();
         lastJoinedTicket=0;readerView="interpreting";
         return handler.pad("interpret",id,0,instruction.option);
       }
       if("commit".equals(route)&&instruction.kind==Command.Kind.LIVE_NOTE){
+        handler.cancelDestination();
         lastJoinedTicket=0;readerView="notebook";
         return handler.pad("begin",id,0,"");
       }
-      String result=askTalk(new JSONObject().put("arg",key).put("text",phrase),true);
+      String result=askTalk(new JSONObject().put("arg",key).put("app",app).put("text",phrase),true);
       if(reading!=null&&key.equals(reading.id)){
         lastJoinedTicket=token;if(number>1)joinedCount++;
       }
@@ -740,16 +766,16 @@ final class AgentServer implements AutoCloseable {
     if(number==0&&(draft==null||!draft.key.equals(key))){
       if(reading!=null&&reading.id.equals(key)&&!reading.expired())
         return draftError("這一句已送出，請重新提問。");
-      draft=new Draft(key,handler.preparedTranslation());
+      draft=new Draft(key,handler.preparedTranslation(),app);
     }
-    if(draft==null||!draft.key.equals(key))return draftError("這一句已取消，請重新提問。");
+    if(draft==null||!draft.key.equals(key)||!draft.app.equals(app))return draftError("這一句已取消，請重新提問。");
     if(number<draft.parts.size()){
       if(draft.parts.get(number).equals(part))return draft.preview();
       return draftError("這一段已經收到，請再試一次。");
     }
     if(number!=draft.parts.size())return draftError("收音不完整，請再試一次。");
     if(draft.translation==0&&Command.parse(part,"繁體中文","walking").kind==Command.Kind.END){
-      draft=null;readerView="paused";
+      draft=null;readerView="paused";handler.cancelDestination();
       return LensReader.notice("stop","已暫停聆聽").toString();
     }
     String next=draft.append(part);
@@ -769,7 +795,7 @@ final class AgentServer implements AutoCloseable {
       draft=null;handler.openReader();
       // A failure belongs only to its originating ticket. Reopening the
       // reader must not present the old failure as a new connection error.
-      if(reading!=null&&reading.failed())reading=null;
+      if(reading!=null&&(reading.failed()||reading.transientPrompt()))reading=null;
     }
     LensReader.Turn t=reading;
     String mode=t==null?"":t.panel(index.substring(0,index.indexOf('.')));
@@ -822,7 +848,7 @@ final class AgentServer implements AutoCloseable {
     String q=Command.clean(req.getString("text"));
     if(q.isEmpty()||q.length()>2000)return LensReader.notice("error","請再說一次，最多 2000 字。").toString();
     if(dense&&Command.parse(q,"繁體中文","walking").kind==Command.Kind.END){
-      readerView="paused";return LensReader.notice("stop","已暫停聆聽").toString();
+      handler.cancelDestination();readerView="paused";return LensReader.notice("stop","已暫停聆聽").toString();
     }
     LensReader.Turn old=reading;
     if(old!=null&&!old.expired()&&old.id.equals(id)&&old.prompt.equals(q))return old.view(0,dense).toString();
@@ -839,8 +865,8 @@ final class AgentServer implements AutoCloseable {
         if(!acquired||closed||!handler.readerUnlocked()||t.expired()){
           t.complete("這次沒有送出，請解鎖後再試。",true);return;
         }
-        Reply result=handler.turn(q,t::delta,false);
-        t.complete(result.text,!result.icon.isEmpty()&&"alert".equals(result.icon));
+        Reply result=handler.readerTurn(req.getString("app"),q,t::delta);
+        t.complete(result);
         if(reading==t)handler.state("reader_answer");
       }catch(Exception interrupted){t.complete("這次沒有完成，請再說一次。",true);}
       finally{if(acquired)turn.release();readerSlots.release();}

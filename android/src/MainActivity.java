@@ -31,7 +31,8 @@ public final class MainActivity extends Activity {
   final Runnable updates=this::refresh;
   SharedPreferences prefs;
   LinearLayout page,body,history,tools,testChoices;
-  TextView quick;
+  TextView quick,wakeButton,wakeHint;
+  long wakeGrantUntil;
   LensDeck deck;
   boolean displayOnly,voiceDirect;
   String displayDraft="",answeredQuestion="";
@@ -46,7 +47,21 @@ public final class MainActivity extends Activity {
   EditText input;
   Assistant task;
   int mode=3,voiceMode=3,active=-1;
-  boolean resumed;
+  boolean resumed,enteringNavigation;
+  private static volatile long voiceEntryUntil;
+  private static volatile String voiceTravel="";
+  static String navigationMode(){return SystemClock.elapsedRealtime()<voiceEntryUntil?voiceTravel:"";}
+  static void clearVoiceEntry(){voiceEntryUntil=0;}
+  void updateVoiceEntry(){
+    clearVoiceEntry();
+    // A resume from Gemini, a dialog or the launcher is not a new request
+    // to dictate a destination, even if Maps was our last visible tab.
+    if(!resumed)return;
+    boolean selected=enteringNavigation;enteringNavigation=false;
+    if(selected&&mode==2&&WalkService.active==null){
+      voiceTravel=Command.MODES[travel()];voiceEntryUntil=SystemClock.elapsedRealtime()+VoiceRoute.LIMIT_MS;
+    }
+  }
   TextToSpeech tts;
   String pendingTts;
 
@@ -56,14 +71,18 @@ public final class MainActivity extends Activity {
     if(args==null||!java.util.Arrays.asList(args).contains("field-test-controls")){
       super.dump(prefix,fd,out,args);return;
     }
-    if(!resumed||!hasWindowFocus()||!LensAccess.unlocked(this))return;
-    for(int id:new int[]{R.id.test_dialogue,R.id.test_fixed_text,R.id.test_local_weather,
-        R.id.lens_preview,R.id.lens_expand,R.id.display_mode,R.id.question_mode,R.id.lens_submit}){
-      View target=findViewById(id);Rect rect=new Rect();
+    if(resumed)dumpDemoControls(this,out,R.id.test_dialogue,R.id.test_fixed_text,R.id.test_local_weather,
+        R.id.lens_preview,R.id.lens_expand,R.id.display_mode,R.id.question_mode,R.id.lens_submit,R.id.open_movies);
+  }
+  static void dumpDemoControls(android.app.Activity host,java.io.PrintWriter out,int... ids){
+    if(!host.hasWindowFocus()||!LensAccess.unlocked(host))return;
+    float density=host.getResources().getDisplayMetrics().density;
+    for(int id:ids){
+      View target=host.findViewById(id);Rect rect=new Rect();
       if(target==null||!target.isEnabled()||!target.isShown()||!target.getLocalVisibleRect(rect)
-          ||rect.height()<dp(36)||rect.width()<dp(42))continue;
+          ||rect.height()<Math.round(36*density)||rect.width()<Math.round(42*density))continue;
       int[] at=new int[2];target.getLocationOnScreen(at);
-      out.println("FieldControl "+getResources().getResourceEntryName(id)+" "+(at[0]+rect.centerX())+" "+(at[1]+rect.centerY()));
+      out.println("FieldControl "+host.getResources().getResourceEntryName(id)+" "+(at[0]+rect.centerX())+" "+(at[1]+rect.centerY()));
     }
   }
   boolean nativeMode(){return Assistant.nativeMode(this);}
@@ -142,7 +161,7 @@ public final class MainActivity extends Activity {
     else if("interpreter".equals(i.getAction()))startActivity(new Intent(this,InterpretActivity.class));
   }
   @Override protected void onResume(){
-    super.onResume();resumed=true;Actions.visible=true;LinkService.ui=updates;
+    super.onResume();resumed=true;Actions.visible=true;LinkService.ui=updates;updateVoiceEntry();
     String order=prefs.getString(HomePanel.ORDER,"3201");
     if(!order.equals(menuOrder)){
       int index=page.indexOfChild(menu);
@@ -155,9 +174,10 @@ public final class MainActivity extends Activity {
     refresh();
   }
   @Override protected void onPause(){
+    wakeGrantUntil=0;
     recorder.pause();
     if(LinkService.ui==updates)LinkService.ui=null;
-    Actions.visible=false;resumed=false;super.onPause();
+    clearVoiceEntry();Actions.visible=false;resumed=false;super.onPause();
   }
   @Override protected void onDestroy(){
     if(deck!=null)deck.destroy();
@@ -181,9 +201,11 @@ public final class MainActivity extends Activity {
     saveDraft();if(deck!=null)deck.destroy();deck=null;
     if(n!=3||!nativeMode())displayOnly=false;
     input=null;geminiPrompt=null;geminiState=null;readerState=null;dayTitle=null;mode=n;menu.focus(n);body.removeAllViews();
-    quick=null;menu.setVisibility(n<4?View.VISIBLE:View.GONE);tools.setVisibility(n==3?View.VISIBLE:View.GONE);
+    quick=wakeButton=wakeHint=null;menu.setVisibility(n<4?View.VISIBLE:View.GONE);tools.setVisibility(n==3?View.VISIBLE:View.GONE);
     if(n>=4)add(body,button(n==4?"‹    回到首頁":"‹    眼鏡與連線",MINT,PANEL,()->change(n==4?3:4)),0);
     if(n<4)editor();else if(n==4)glasses();else settings();
+    enteringNavigation=n==2;
+    updateVoiceEntry();
     refresh();scroll.post(()->scroll.scrollTo(0,0));
   }
   int target(){return Assistant.option(this,"target",1);}
@@ -272,6 +294,7 @@ public final class MainActivity extends Activity {
   void editor(){
     boolean chat=mode==3&&nativeMode();
     if(chat)conversationControls();
+    if(mode==3)wakeControls();
     if(mode==0){
       add(body,primary("眼鏡即時翻譯    ›",()->startActivity(new Intent(this,InterpretActivity.class))),0);
       add(body,desc("日文、英文翻成繁中。可接收原文字幕，或讓眼鏡分段聽寫。"),8);
@@ -279,7 +302,7 @@ public final class MainActivity extends Activity {
     if(mode==1){
       TextView capture=primary("錄音與即時筆記    ›",()->startActivity(CaptureActivity.open(this,true,false)));
       add(body,capture,0);
-      add(body,desc("Pixel 離線錄音、逐字稿與眼鏡筆記。對眼鏡說「開始即時筆記」可連續記下多段話。"),8);
+      add(body,desc("要用眼鏡說「開始錄音」，先在此啟用聲控。Pixel 負責錄音。只想留文字可說「開始即時筆記」。"),8);
     }
     LinearLayout card=panel(body,mode==3&&nativeMode()?12:0),row=box(true);
     if(chat)composerTabs(row);
@@ -318,7 +341,7 @@ public final class MainActivity extends Activity {
     }
     add(card,input,7);
     LinearLayout controls=box(true);
-    voiceButton=button(mode==3?"手機收音":"語音輸入",MINT,SEA,this::speak);
+    voiceButton=button(mode==3?"手機收音":mode==2?"說目的地":"語音輸入",MINT,SEA,this::speak);
     cell(controls,voiceButton,1,46,0);
     cell(controls,button(NAMES[listen()]+"  ▾",SUB,PANEL,this::chooseVoice),.74f,46,4);
     TextView clear=button("清除",SUB,PANEL,()->{
@@ -331,10 +354,10 @@ public final class MainActivity extends Activity {
     String hint=mode==3?"戴上眼鏡，長按語音鍵後直接提問。也可以說「導航到台北車站」或「打開相機」。":
       mode==0?"單句翻譯會交給"+Assistant.provider(this)+"。聽對方連續說話，請用上方的「眼鏡即時翻譯」。":
       mode==1?"單則筆記可說「記筆記，明天帶兩顆電池」。這裡只存文字。":
-      walkMode()?"步行使用 Google Routes API。請確認地點與路線，再開始定位導引。":"將在手機開啟 Google 地圖。眼鏡專屬頁支援步行。";
+      walkMode()?"在眼鏡「隨行」雙擊說地點，或在任何對話說「導航到台北車站」。核對後說「確認規劃」，預覽完成說「開始步行」。":"可以直接說「導航到台北車站」。將在手機開啟 Google 地圖，眼鏡箭頭需設定步行路線服務。";
     if(mode==3&&nativeMode()){
 
-      hint=displayOnly?"直接分頁顯示，不送給 Gemini。請先在眼鏡開啟「隨行」。":"使用 Pixel 的 Gemini。每天接續同一串，說「結束對話」就會暫停。";
+      hint=displayOnly?"直接分頁顯示，不送給 Gemini。請先在眼鏡開啟「隨行」。":"每天接續同一串。說「我要導航」再說地點，或直接說「導航到台北車站」。說「結束對話」暫停。";
     }
     add(body,desc(hint),11);
     if(nativeMode()&&!displayOnly&&(mode==3||mode==0)){
@@ -392,6 +415,12 @@ public final class MainActivity extends Activity {
   void refresh(){
     if(signal==null||isFinishing()||isDestroyed())return;
     recorder.refresh();
+    if(wakeButton!=null){
+      boolean activeWake=WakeService.active();
+      wakeButton.setText(activeWake?"關閉 Hello RayNeo 待命":"開啟 Hello RayNeo 待命");
+      wakeButton.setTextColor(activeWake?0xffffc5bd:MINT);
+      wakeHint.setText(WakeService.status.isEmpty()?"眼鏡本身請說「Hey RayNeo」。手機待命可辨識「Hello RayNeo」。":WakeService.status);
+    }
     checkReaderReset();
     boolean live=LinkService.live(),running=LinkService.running(),key=Vault.present(this);
     signal.setText(live?"●  通道已連線":running?"等候連線":"連接眼鏡");
@@ -434,6 +463,7 @@ public final class MainActivity extends Activity {
     }).show();
   }
   void speak(){
+    WakeService.pause(30000);
     voiceMode=mode;voiceDirect=displayOnly;
     Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
       .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -451,7 +481,12 @@ public final class MainActivity extends Activity {
     String transcript=listen()==0?Taiwan.spoken(words.get(0)):words.get(0);
     if(mode==3&&displayOnly!=voiceDirect)return;
     if(mode==3&&!displayOnly){input.setText(transcript);input.post(()->{if(resumed&&mode==3&&!displayOnly)submit();});}
-    else input.append((input.length()==0?"":" ")+transcript);
+    else if(mode==2){
+      Command route=Assistant.parse(this,transcript);
+      if(route.kind==Command.Kind.WALK_HOME){toast("請直接說地點或地址");return;}
+      input.setText(route.kind==Command.Kind.ROUTE?route.value:VoiceRoute.barePlace(transcript));
+      input.setSelection(input.length());
+    }else input.append((input.length()==0?"":" ")+transcript);
   }
   void submit(){
     if(active>=0)return;
@@ -462,6 +497,9 @@ public final class MainActivity extends Activity {
     int m=mode;
     Command cmd=m==0?new Command(Command.Kind.TRANSLATE,s,Command.LANGS[target()]):
       m==1?new Command(Command.Kind.NOTE,s):m==2?new Command(Command.Kind.ROUTE,s,Command.MODES[travel()]):Assistant.parse(this,s);
+    if(m==3&&cmd.kind==Command.Kind.WALK_HOME){
+      change(2);toast("可在眼鏡直接說地點，或點「說目的地」");return;
+    }
     if(cmd.kind==Command.Kind.ASK||cmd.kind==Command.Kind.TRANSLATE){
       if(nativeMode()&&!LensAccess.connected()){accessSettings();return;}
       if(!nativeMode()&&!Vault.present(this)){editKey();return;}
@@ -506,6 +544,38 @@ public final class MainActivity extends Activity {
     tts.speak(Command.clip(s,3900),TextToSpeech.QUEUE_FLUSH,null,"field");
   }
 
+  void wakeControls(){
+    wakeButton=button("",MINT,SEA,this::toggleWake);add(body,wakeButton,10);
+    wakeHint=desc("");add(body,wakeHint,6);
+  }
+  void toggleWake(){
+    if(WakeService.active()){wakeGrantUntil=0;WakeService.end();refresh();return;}
+    if(!LinkService.live()){toast("請先接上眼鏡，確認 Spare 第三方 Agent 正在連線。");return;}
+    if(!WakeService.notification(this)){toast("請先允許隨行的通知和本機喚醒停止按鈕。");return;}
+    if(CaptureService.active()!=null||GlassPad.active()||Interpretation.active()){
+      toast("請先結束目前的收音或翻譯。");return;
+    }
+    new AlertDialog.Builder(this).setTitle("用 Pixel 等待 Hello RayNeo？")
+      .setMessage("手機麥克風將持續等候口令，包含螢幕關閉時。辨識只在本機進行，不儲存或上傳待命聲音。會增加耗電，也可能因相近發音誤喚醒。\n\n請保持手機解鎖。說完「Hello RayNeo」停一下，等眼鏡顯示「請說」才說指令。後續聽寫由 Spare 處理。鎖定時不會送出喚醒。\n\n從常駐通知或此按鈕可隨時關閉。要保存錄音，請另到「錄音與即時筆記」啟用。")
+      .setNegativeButton("取消",null)
+      .setPositiveButton("開始待命",(d,w)->{
+        if(!CaptureService.permission(this)){
+          requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},48);
+        }else armWake();
+      }).show();
+  }
+  private void armWake(){
+    wakeGrantUntil=SystemClock.elapsedRealtime()+5000;
+    scroll.postDelayed(this::beginWake,220);
+  }
+  private void beginWake(){
+    if(wakeGrantUntil>SystemClock.elapsedRealtime()&&resumed&&hasWindowFocus()&&!isFinishing()&&!isDestroyed()){
+      wakeGrantUntil=0;WakeService.begin(this);
+    }
+  }
+  @Override public void onWindowFocusChanged(boolean focus){
+    super.onWindowFocusChanged(focus);if(focus)beginWake();
+  }
   void glasses(){
     LinearLayout card=panel(body,0);
     LinearLayout row=box(true);
@@ -515,6 +585,7 @@ public final class MainActivity extends Activity {
     add(names,label((Build.MODEL.length()>18?"這支手機":Build.MODEL)+"   ·   "+Assistant.provider(this),14,SUB,false),3);cell(row,names,1,0,12);add(card,row,0);
     readerState=label("",16,MINT,true);add(card,readerState,12);
     details=desc("");add(card,details,7);
+    wakeControls();
     add(body,button("鏡片錄影    ·    預覽與匯出 MP4",MINT,SEA,()->startActivity(new Intent(this,FilmActivity.class))),12);
     add(body,button("設定眼鏡小程式 ID",MINT,SEA,this::workshopSettings),8);
     add(body,button("進階設定",INK,PANEL,()->change(5)),8);
@@ -524,7 +595,7 @@ public final class MainActivity extends Activity {
     add(body,label("連線與原生語音框",16,SUB,true),20);
     linkAction=primary("啟動眼鏡連線",()->{if(LinkService.running()){LinkService.pause(this);return;}connect();});add(body,linkAction,10);
     askOnGlasses=button("喚起 Spare 原生語音框　·　小視窗",INK,PANEL,()->{
-      String code=LinkService.listenFromButton();
+      String code=LinkService.requestGlassesMic();
       toast("queued".equals(code)?"看到鏡片提示後請說話":"請等 10 秒再試，或長按眼鏡語音鍵。");
     });add(body,askOnGlasses,10);
     testLink=button("送測試文字到鏡片",MINT,SEA,()->send(Build.MODEL+" 眼鏡連線測試"));add(body,testLink,10);
@@ -575,6 +646,11 @@ public final class MainActivity extends Activity {
   }
   @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] results){
     super.onRequestPermissionsResult(req,permissions,results);
+    if(req==48){
+      if(CaptureService.permission(this)){armWake();}
+      else toast("沒有啟用喚醒。眼鏡仍可用原本的按鍵。");
+      return;
+    }
     if(req==47){change(mode);toast(WalkService.precise(this)?"已允許精確位置，尚未開始定位。":"未授予精確位置。");return;}
     if(req==5){
       if(Actions.permission(this))LinkService.start(this);
@@ -799,7 +875,7 @@ public final class MainActivity extends Activity {
     add(body,desc("眼鏡語音由 Spare 辨識。筆記留在本機，步行規劃會把起點和目的地交給 Google Maps。"),10);
     add(body,button(nativeMode()?"切換至 MiniMax API":"切換至 Pixel Gemini",SUB,PANEL,this::pickProvider),12);
     add(body,button("語音口令與可用 App",INK,PANEL,()->alert("跟眼鏡說",Command.help()+"\n\n支援 Gemini、Google 地圖、相機、行事曆、時鐘、YouTube 和 LINE。只會開啟 App。")),14);
-    add(body,button("關於隨行與授權",INK,PANEL,()->alert("隨行 1.0.1 · 個人非商業使用","沿用 Spare io 開源啟動器與圖示，改為四個自訂入口，加入繁體中文、眼鏡圖案與 Android 快速設定。\n\n繁體轉換使用 OpenCC 1.4.2 字典。手機離線聽寫採 Vosk 0.3.75、中文模型 0.22（Apache 2.0）。日英翻譯採 OPUS-MT 與 ONNX Runtime。\n\nRequired Notice: Copyright (c) 2026 Technologie Spare inc. (https://spare.cool)\nPolyForm Noncommercial 1.0.0\nhttps://polyformproject.org/licenses/noncommercial/1.0.0/")),8);
+    add(body,button("關於隨行與授權",INK,PANEL,()->alert("隨行 1.1.0-beta.1 · 個人非商業使用","沿用 Spare io 開源啟動器與圖示，改為四個自訂入口，加入繁體中文、眼鏡圖案與 Android 快速設定。\n\n繁體轉換使用 OpenCC 1.4.2 字典。手機離線聽寫採 Vosk 0.3.75、中文模型 0.22 和英文喚醒模型 0.15（Apache 2.0）。日英翻譯採 OPUS-MT 與 ONNX Runtime。\n\nRequired Notice: Copyright (c) 2026 Technologie Spare inc. (https://spare.cool)\nPolyForm Noncommercial 1.0.0\nhttps://polyformproject.org/licenses/noncommercial/1.0.0/")),8);
     if(key&&!nativeMode())add(body,button("移除 MiniMax 金鑰",SUB,BG,()->new AlertDialog.Builder(this).setTitle("移除這支手機上的金鑰？")
       .setMessage("筆記與眼鏡配對會保留。").setPositiveButton("移除",(d,n)->{
         try{Vault.remove(this);change(5);}catch(Exception e){toast("移除失敗");}

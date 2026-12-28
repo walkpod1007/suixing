@@ -37,10 +37,13 @@ final class Interpretation {
     }
   }
   // #21 reserves 99999. Nothing sent to its dictation endpoint can impersonate a subtitle.
-  private static final int CAPTIONS=99999;
+  // Positive tickets are reserved for the lens apps. Zero is never a valid
+  // dictation ticket and belongs only to the native, authenticated Agent.
+  private static final int CAPTIONS=99999, NATIVE=0;
   private static final class Run {
     int key,order;
     volatile String lang;
+    String detected="";
     String recent="",frame="";
     String client="";long checkedAt;
     final CaptionWire wire=new CaptionWire();
@@ -48,7 +51,7 @@ final class Interpretation {
     long last=start;
     Run(int key,String lang){this.key=key;this.lang=lang;}
     String frame(String... rows)throws JSONException{
-      return frame=LiveFrame.packet("book",key,order,6,lang.equals("en")?2:1,rows);
+      return frame=LiveFrame.packet("book",key,order,6,"en".equals(lang.equals("auto")?detected:lang)?2:1,rows);
     }
     String waiting()throws JSONException{
       return frame(InterpretText.name(lang)+" → 繁中","請讓對方說話","每段結束後顯示翻譯","原音不存到隨行","● 請說　·　單擊結束");
@@ -85,14 +88,17 @@ final class Interpretation {
     p.checkedAt=SystemClock.elapsedRealtime();return p.lang;
   }
   static boolean active(){return current!=null;}
+  static boolean nativeActive(){Run p=current;return p!=null&&p.key==NATIVE;}
+  private static boolean valid(String lang){return "ja".equals(lang)||"en".equals(lang)||"auto".equals(lang);}
+  private static void warm(Context c,String lang){if(!"auto".equals(lang))PocketTranslator.warm(c,lang);}
   static synchronized boolean prepared(){return !preparedLang.isEmpty();}
   static synchronized long selection(){return prepared()?generation:0;}
   static synchronized String choice(){return preparedLang;}
   static synchronized boolean prepare(Context c,String lang){
     if(!LinkService.running()||!LensAccess.unlocked(c)||active()||GlassPad.active()||LinkService.busy||
-        CaptureService.active()!=null||MapLens.navigating()||!("ja".equals(lang)||"en".equals(lang)))return false;
+        CaptureService.active()!=null||MapLens.navigating()||!valid(lang))return false;
     generation++;preparedLang=lang;preparedAt=SystemClock.elapsedRealtime();clear();lastIssue="none";
-    PocketTranslator.warm(c,lang);LinkService.refreshUI();return true;
+    warm(c,lang);LinkService.refreshUI();return true;
   }
   static synchronized void cancelPrepared(){
     if(!prepared())return;
@@ -103,7 +109,7 @@ final class Interpretation {
     // selection survives this open, but never a lock or service shutdown.
     stop();if(!pairs.isEmpty())clear();if(!unlocked)cancelPrepared();
   }
-  static String preferred(Context c){return "en".equals(Assistant.prefs(c).getString("interpret","ja"))?"en":"ja";}
+  static String preferred(Context c){String lang=Assistant.prefs(c).getString("interpret","ja");return valid(lang)?lang:"ja";}
   static String language(){Run s=current;return s==null?"":s.lang;}
   static synchronized List<Pair> recent(){return new ArrayList<>(pairs);}
   static synchronized void clear(){pairs.clear();updates++;}
@@ -127,12 +133,12 @@ final class Interpretation {
     cancelPrepared();
     if(current!=null&&current.key==key)return current.frame;
     if(GlassPad.active()||CaptureService.active()!=null||MapLens.navigating())return LiveFrame.closed("請先結束目前工作","結束後再啟動翻譯");
-    if(key==finishedKey)return LiveFrame.closed("這一輪已結束","雙擊重新開始");
+    if(key!=NATIVE&&key==finishedKey)return LiveFrame.closed("這一輪已結束","雙擊重新開始");
     if(captions())return LiveFrame.closed("字幕串接中","請先到手機結束翻譯");
     if(current!=null)stop();
-    String lang=("en".equals(choice)||"ja".equals(choice))?choice:preferred(c);
+    String lang=valid(choice)?choice:preferred(c);
     clear();current=new Run(key,lang);
-    lastIssue="none";PocketTranslator.warm(c,lang);LinkService.refreshUI();
+    lastIssue="none";warm(c,lang);LinkService.refreshUI();
     return current.waiting();
   }
   static String first(Context c,long chosen,int key,String raw)throws Exception{
@@ -180,7 +186,41 @@ final class Interpretation {
     }
     return input(c,"pad",CAPTIONS,order,value);
   }
-  static synchronized boolean accepts(int key){return key!=0&&(current!=null&&current.key==key||finishedKey==key&&!GlassPad.active());}
+  static synchronized boolean accepts(int key){return key>0&&(current!=null&&current.key==key||finishedKey==key&&!GlassPad.active());}
+  /** Only start/stop and language changes are commands here. Translation
+   * content must never reach Gemini, launch Maps or start a recording. */
+  static AgentServer.Reply nativeTurn(Context c,Command cmd,String source){
+    try{
+      final int order;
+      synchronized(Interpretation.class){
+        tick(LensAccess.unlocked(c));
+        if(!LensAccess.unlocked(c))return AgentServer.Reply.failure("請先解鎖手機，再開始翻譯。");
+        if(!nativeActive()){
+          if(cmd.kind!=Command.Kind.INTERPRET)return AgentServer.Reply.failure("翻譯已停止，請重新開始。");
+          if(active())return AgentServer.Reply.failure("請先結束眼鏡或字幕的翻譯。");
+          begin(c,NATIVE,cmd.option);
+          if(!nativeActive())return AgentServer.Reply.failure("請先結束其他工作，再開始翻譯。");
+          return AgentServer.Reply.listen(InterpretText.name(current.lang)+" → 繁中\n請說。說「停止翻譯」結束。");
+        }
+        if(cmd.kind==Command.Kind.INTERPRET_STOP||cmd.kind==Command.Kind.END){
+          stop();return new AgentServer.Reply("已結束翻譯。","check","隨行",true);
+        }
+        if(cmd.kind==Command.Kind.INTERPRET){
+          current.lang=valid(cmd.option)?cmd.option:preferred(c);current.detected="";
+          current.last=SystemClock.elapsedRealtime();warm(c,current.lang);updates++;
+          return AgentServer.Reply.listen(InterpretText.name(current.lang)+" → 繁中，請說。");
+        }
+        order=current.order+1;
+      }
+      input(c,"pad",NATIVE,order,source);
+      synchronized(Interpretation.class){
+        if(!nativeActive()||current.order!=order)return AgentServer.Reply.failure("翻譯已停止。");
+        Pair pair=pairs.peekFirst();
+        if(pair==null||pair.number!=order)return AgentServer.Reply.listen(InterpretText.name(current.lang)+" → 繁中，請說。");
+        return AgentServer.Reply.listen(pair.issue.isEmpty()?pair.result:InterpretText.hint(pair.issue,pair.lang));
+      }
+    }catch(Exception e){return AgentServer.Reply.failure("沒有完成翻譯，請再試一次。");}
+  }
   static String input(Context c,String action,int key,int order,String raw)throws Exception{
     String source=Command.clean(raw);
     final Run p;final String lang;
@@ -199,15 +239,17 @@ final class Interpretation {
       String change=key==CAPTIONS?"":InterpretText.switchTo(source);
       if(!change.isEmpty()){
         p.lang=change;p.order++;p.recent=source;p.last=SystemClock.elapsedRealtime();
-        PocketTranslator.warm(c,change);updates++;return p.waiting();
+        p.detected="";warm(c,change);updates++;return p.waiting();
       }
       lang=p.lang;p.last=SystemClock.elapsedRealtime();
     }
-    PocketTranslator.Output output=PocketTranslator.translate(c,lang,source);
+    String actual="auto".equals(lang)?InterpretText.detect(source):lang;
+    PocketTranslator.Output output=PocketTranslator.translate(c,actual.isEmpty()?lang:actual,source);
     synchronized(Interpretation.class){
       tick(LensAccess.unlocked(c));
       if(p!=current||p.order+1!=order||!lang.equals(p.lang))return LiveFrame.closed("翻譯已結束","雙擊繼續提問");
-      Pair value=new Pair(lang,order,source,output);
+      p.detected=actual;
+      Pair value=new Pair(actual.isEmpty()?lang:actual,order,source,output);
       if(pairs.size()>=16)pairs.removeLast();
       pairs.addFirst(value);
       p.recent=source;p.last=SystemClock.elapsedRealtime();p.order=order;

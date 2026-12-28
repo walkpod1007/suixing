@@ -3,13 +3,22 @@ import java.util.*;
 
 /** Translation inputs remain literal data. Only explicit, whole utterances change mode. */
 final class InterpretText {
-  static String name(String language){return "en".equals(language)?"英文":"日文";}
+  static String name(String language){return "auto".equals(language)?"日英自動":"en".equals(language)?"英文":"日文";}
+  // We receive text, never the glasses' audio. Require positive evidence
+  // instead of translating Mandarin misrecognition as Japanese.
+  static String detect(String text){
+    if(text==null||text.trim().isEmpty())return "";
+    if("".equals(check("ja",text)))return "ja";
+    if(!hasHan(text)&&"".equals(check("en",text)))return "en";
+    return "";
+  }
   static boolean hasHan(String text){
     for(int i=0;i<text.length();i++)if(Character.UnicodeScript.of(text.charAt(i))==Character.UnicodeScript.HAN)return true;
     return false;
   }
   static String start(String raw){
     String t=raw.toLowerCase(Locale.ROOT);
+    if(t.matches("(?:我想要?|我要)?(?:開啟|開始|打開|啟動|進入)?(?:即時|連續)?(?:日英|英日)?自動(?:即時|連續|語音)?(?:翻譯|口譯|字幕)(?:模式)?|(?:我想要?|我要)?(?:開啟|開始|打開|啟動|進入)(?:翻譯|口譯)(?:模式)?|(?:start|begin)(?:auto|automatic)(?:translation|interpreter)"))return "auto";
     if(t.matches("(?:start|begin)(?:live)?(?:english|japanese)(?:translation|interpreter|captions)"))return t.contains("english")?"en":"ja";
     if(t.matches("(?:日文|日本語)(?:翻訳|通訳)(?:を)?開始"))return "ja";
     if(t.matches("(?:我要|我想)?(?:啟動|開啟|打開|開始|進入)?(?:收音|隨行|眼鏡)?(?:即時|實時|同步|連續|隨行)(?:收音|語音)?(?:翻譯|口譯|字幕)(?:模式)?"))return "default";
@@ -20,10 +29,11 @@ final class InterpretText {
   }
   static boolean end(String raw){
     String t=Taiwan.spoken(raw).toLowerCase(Locale.ROOT).replaceAll("[\\s　。.!！?？,，、]","");
-    return t.matches("(?:隨行)?(?:結束|退出|關閉|停止)(?:即時|英文|日文|同步|連續|語音)?(?:翻譯|口譯|字幕)|(?:stop|end)(?:live)?(?:translation|interpreting)|(?:翻訳|通訳)(?:を)?(?:終了|停止)");
+    return t.matches("(?:隨行)?(?:結束|退出|關閉|停止)(?:自動|日英自動|即時|英文|日文|同步|連續|語音)?(?:翻譯|口譯|字幕)(?:模式)?|(?:stop|end)(?:live|auto)?(?:translation|interpreting)|(?:翻訳|通訳)(?:を)?(?:終了|停止)");
   }
   static String switchTo(String raw){
     String s=Taiwan.spoken(raw).toLowerCase(Locale.ROOT).replaceAll("[\\s　。.!！?？,，、]","");
+    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:日英)?自動(?:翻譯)?|switchtoauto"))return "auto";
     if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:英文|英語)(?:翻譯)?|switchtoenglish"))return "en";
     if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:日文|日語)(?:翻譯)?|switchtojapanese"))return "ja";
     return "";
@@ -46,7 +56,7 @@ final class InterpretText {
   }
   static String hint(String issue,String lang){
     if("long".equals(issue))return "這段較長，請分句說";
-    if("wrong".equals(issue))return "未辨認出"+name(lang)+"，請檢查聽寫";
+    if("wrong".equals(issue))return "auto".equals(lang)?"未辨認出日文或英文，請檢查聽寫":"未辨認出"+name(lang)+"，請檢查聽寫";
     if("space".equals(issue))return "Pixel 空間不足";
     if("model".equals(issue))return "翻譯模型無法載入";
     if("timeout".equals(issue))return "翻譯逾時，請分句說";

@@ -18,11 +18,20 @@ param(
   [switch]$ReuseDeck,
   [switch]$GeminiOnly,
   [switch]$GreenOnly,
+  [switch]$NavigationOnly,
+  [switch]$VoiceOnly,
+  [switch]$WakeOnly,
   [ValidateRange(0,2000)][int]$SoakTurns=0,
   [ValidateRange(0,120)][int]$SoakCadence=6,
   [switch]$SlowCard
 )
 $ErrorActionPreference='Stop'
+if($GreenOnly -and ($WakeOnly -or $VoiceOnly -or $NavigationOnly -or $DeckOnly -or $SoakTurns -or $PanelOnly -or $InterpreterOnly)){throw 'Choose one isolated film fixture'}
+if($WakeOnly -and (!$Screens -or $SoakTurns -or $DeckOnly -or $PanelOnly -or $InterpreterOnly -or $VoiceOnly -or $NavigationOnly)){throw 'Use -WakeOnly with a separate screen folder'}
+if($NavigationOnly -or $VoiceOnly){
+  if($SoakTurns -or $DeckOnly -or $PanelOnly -or $InterpreterOnly -or ($NavigationOnly -and $VoiceOnly)){throw 'Choose one isolated voice fixture'}
+  $GeminiOnly=$true
+}
 if($DeckFilm -and !$DeckOnly){throw '-DeckFilm requires -DeckOnly on the synthetic Android fixture'}
 if($ReuseDeck -and !$DeckOnly){throw '-ReuseDeck is only for repeating UI checks against the just-built demo.'}
 if($DeckOnly -and (!$GeminiOnly -or !$Screens -or $PanelOnly -or $InterpreterOnly -or $SoakTurns)){throw 'Use -DeckOnly with -GeminiOnly and a new -Screens folder'}
@@ -81,7 +90,8 @@ if($DeckOnly){Copy-Item -LiteralPath "$PSScriptRoot\DeckFixture.java" -Destinati
 Copy-Item -LiteralPath "$PSScriptRoot\..\voice\AndroidManifest.xml" -Destination $fixture
 Copy-Item -LiteralPath "$PSScriptRoot\..\voice\res" -Destination $fixture -Recurse
 Get-ChildItem -Path "$PSScriptRoot\..\voice" -Filter '*.java' | Copy-Item -Destination "$fixture\src"
-& "$PSScriptRoot\synthesize.ps1" -File "$test\android\sample.pcm"
+& "$PSScriptRoot\synthesize.ps1" -File "$test\android\sample.pcm" -WithStop:$VoiceOnly
+if($WakeOnly){& "$PSScriptRoot\synthesize.ps1" -File "$test\android\wake.pcm" -Wake}
 $files=Get-ChildItem "$test\android",$fixture -Recurse -File | Where-Object Extension -In '.java','.c','.xml','.ps1'
 foreach($f in $files){
   $s=[IO.File]::ReadAllText($f.FullName).Replace('com.dog3c.field',$package).Replace('com.google.android.apps.maps',$fake).Replace('com.google.android.apps.bard',$fake).Replace('com.google.android.googlequicksearchbox',$fake)
@@ -93,11 +103,18 @@ foreach($f in $files){
     $s=$s.Replace('AudioRecord','FixtureMic')
     if(!$s.Contains('new FixtureMic.Builder()') -or $s.Contains('AudioRecord')){throw 'The emulator may never open an audio input'}
   }
+  if($f.Name -eq 'WakeService.java'){
+    $s=$s.Replace('import android.media.AudioRecord;','').Replace('AudioRecord','FixtureMic').Replace('CaptureService.microphone(this)','FixtureMic.wake(this)')
+    if(!$s.Contains('FixtureMic.wake(this)') -or $s.Contains('AudioRecord')){throw 'The wake test cannot open an audio input'}
+  }
   if($f.Name -eq 'CaptureActivity.java'){
     $s=$s.Replace('visible=true;Actions.visible=true;','visible=true;FixtureMic.visible=this;Actions.visible=true;')
     $s=$s.Replace('  private void back(){','  boolean clickStopFixture(){return stop.isShown()&&stop.isEnabled()&&stop.performClick();} private void back(){')
   }
   if($f.Name -eq 'build.ps1'){
+    if($WakeOnly){
+      $s=$s.Replace('  [void][IO.Directory]::CreateDirectory("$runDir\assets\spare-io")','  Copy-Item -LiteralPath "$PSScriptRoot\wake.pcm" -Destination "$runDir\assets\wake.pcm"'+[Environment]::NewLine+'  [void][IO.Directory]::CreateDirectory("$runDir\assets\spare-io")')
+    }
     $s=$s.Replace('  [void][IO.Directory]::CreateDirectory("$runDir\assets\spare-io")','  Copy-Item -LiteralPath "$PSScriptRoot\sample.pcm" -Destination "$runDir\assets\sample.pcm"'+[Environment]::NewLine+'  [void][IO.Directory]::CreateDirectory("$runDir\assets\spare-io")')
   }
   # Screenshots are only enabled in the isolated package, built with synthetic providers.
@@ -146,10 +163,11 @@ function Start-FieldDemo {
   Invoke-AvdCommand @('shell','am','start','-W','-n',"$package/.MainActivity")|Out-Null
   Start-Sleep -Milliseconds 750
 }
-function Invoke-FieldDemo([string]$Utterance){
+function Invoke-FieldDemo([string]$Utterance,[string]$Expect=''){
   $body=@{stream=$true;messages=@(@{role='user';content=$Utterance})}|ConvertTo-Json -Compress
   $r=Invoke-WebRequest -Uri "$base/v1/chat/completions" -Headers $headers -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 165
   Assert-FieldTest ($r.Content -match 'data: \[DONE\]') 'SSE end marker'
+  if($Expect){Assert-FieldTest (($r.Content -match 'end_conversation') -eq ($Expect -eq 'end')) "native conversation $Expect"}
   $parts=foreach($line in ($r.Content -split "\n")){
     if($line.StartsWith('data: {"choices"')){($line.Substring(6)|ConvertFrom-Json).choices[0].delta.content}
   }
@@ -188,6 +206,7 @@ try{
     . "$PSScriptRoot\green.ps1"
     return
   }
+  if($WakeOnly){. "$PSScriptRoot\wake.ps1";return}
   if($PanelOnly){
     if(!$Screens){throw 'Panel controls require isolated fixture screens'}
     $null=Read-FieldEndpoint 'native_fixture'
@@ -314,12 +333,20 @@ try{
     }
     . "$PSScriptRoot\live.ps1"
     Send-FieldPosition '1' '1'
-    Assert-FieldTest ((Invoke-FieldDemo '步行導航到示範公園') -match '開啟 Google 步行規劃') 'confirm first, no direct location'
+    Assert-FieldTest ((Invoke-FieldDemo '步行導航到示範公園') -match '確認規劃') 'confirm first, no direct location'
     Assert-FieldTest ((Read-FieldState) -match 'keySet=true precise=true state=IDLE .*apiCalls=0 gps=false') 'permission alone does not start GPS'
-    Assert-FieldTest ((Invoke-FieldDemo '開始步行') -match '請先') 'cannot bypass initial phone confirmation'
-    Get-FieldScreen 'walk-confirm'
-    Invoke-FieldControl '使用所在位置規劃'
-    Send-FieldPosition '1' '1'
+    Assert-FieldTest ((Invoke-FieldDemo '開始步行') -match '確認規劃') 'cannot bypass initial destination confirmation'
+    $nativeClient=[Net.Http.HttpClient]::new()
+    try{
+      foreach($k in $headers.Keys){$nativeClient.DefaultRequestHeaders.Add([string]$k,[string]$headers[$k])}
+      $body38=@{stream=$true;messages=@(@{role='user';content='確認規劃'})}|ConvertTo-Json -Compress
+      $pending38=$nativeClient.PostAsync("$base/v1/chat/completions",[Net.Http.StringContent]::new($body38,[Text.Encoding]::UTF8,'application/json'))
+      $null=Wait-FieldPhase 'LOCATING'
+      Get-FieldScreen 'walk-confirm'
+      Send-FieldPosition '1' '1'
+      $nativePreview=$pending38.GetAwaiter().GetResult().Content.ReadAsStringAsync().GetAwaiter().GetResult()
+      Assert-FieldTest ($nativePreview -match '正在定位' -and $nativePreview -match '示範公園' -and $nativePreview -match '開始步行' -and $nativePreview -notmatch 'end_conversation') 'native preview returns over original voice stream and listens again'
+    }finally{$nativeClient.Dispose()}
     $ready=Wait-FieldPhase 'READY'
     Assert-FieldTest ($ready -match 'apiCalls=1 gps=false') 'one plan, pause location at preview'
     Assert-FieldTest ((Read-LensFrame 4).dir -eq '0') 'nothing projected before start'
@@ -398,6 +425,8 @@ try{
     Start-FieldDemo
     if($SoakTurns){. "$PSScriptRoot\continuity.ps1";return}
     if($DeckOnly){. "$PSScriptRoot\deck.ps1";return}
+    if($NavigationOnly){. "$PSScriptRoot\navigation.ps1";return}
+    if($VoiceOnly){. "$PSScriptRoot\voice.ps1";return}
     $first=Invoke-FieldDemo '日本有下雪嗎？'
     Assert-FieldTest ($first -eq '日本有些地區冬季會下雪。') "new user and answer matched, $(Read-FieldGemini)"
     Assert-FieldTest ((Read-DailyState) -match 'named=1') "date title verified, $(Read-DailyState)"
@@ -430,6 +459,7 @@ try{
         Show-FieldPage 0 'translate'
         Show-FieldPage 1 'notes'
         Show-FieldPage 2 'route'
+        Assert-FieldTest ((Read-FieldEndpoint 'route_entry') -match 'value=active') 'selecting the route tab accepts the next place'
         Invoke-AvdCommand @('shell','input','swipe','740','1640','740','420','350')
         $null=Read-LensFrame 10
         Get-FieldScreen 'lensidle'
@@ -449,6 +479,11 @@ try{
     Assert-FieldTest ((Read-FieldEndpoint 'history_count') -match 'value=2') 'two exchanges, no draft, no partial text'
     $null=Invoke-FieldDemo '/new'
     Start-FieldDemo
+    # In the full run this resumes the last route tab after an app switch.
+    # A foreground return must never silently arm another place prompt.
+    if($Screens -and !$GeminiOnly){
+      Assert-FieldTest ((Read-FieldEndpoint 'route_entry') -match 'value=off') 'returning to an old tab does not capture a follow-up'
+    }
     $third=Invoke-FieldDemo '我是說現在。'
     Assert-FieldTest ($third -eq '交接後仍記得日本下雪。') "explicit new with handoff, $(Read-FieldGemini)"
     Assert-FieldTest ((Read-FieldGemini) -match 'saved=3 rollovers=1 storageError=false') 'native handover persisted'

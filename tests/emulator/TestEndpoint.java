@@ -45,6 +45,9 @@ public final class TestEndpoint extends ContentProvider {
       }
       b.putString("value",LensFilm.busy?"busy":LensFilm.active()?"record_"+LensFilm.size():"idle_"+LensFilm.history(getContext()).size());return b;
     }
+    if(method.equals("route_entry")){
+      b.putString("value",MainActivity.navigationMode().isEmpty()?"off":"active");return b;
+    }
     if(method.startsWith("capture_")){
       long identity=Binder.clearCallingIdentity();
       try{b.putString("value",FixtureMic.report(getContext(),method));}

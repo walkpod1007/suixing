@@ -60,6 +60,9 @@ final class Assistant {
     try{
       switch(cmd.kind){
         case HELP:return new Reply(Command.help());
+        case CONVERSATION:
+          if(glasses&&!LensAccess.unlocked(c))return Reply.failure("請先解鎖手機，再開始對話。");
+          return Reply.listen(nativeMode(c)?"請說，會接續今天的 Gemini 對話。\n說「暫停」可停止接話。":"請說，說「暫停」可停止接話。");
         case NEW_CHAT:case CLEAN_CHAT:
           if(!nativeMode(c))return new Reply("這個功能適用於 Pixel 上的 Gemini 對話。");
           Reply started=Gemini.fresh(c,cmd.kind==Command.Kind.NEW_CHAT);
@@ -73,17 +76,24 @@ final class Assistant {
         case INTERPRET_STOP:
           if(Interpretation.active()){Interpretation.stop();return new Reply("已結束即時翻譯。","check","隨行",true);}
           return new Reply("目前沒有進行中的即時翻譯。","info","隨行",true);
-        case LIVE_NOTE:case RECORD:return Actions.capture(c,cmd.kind==Command.Kind.RECORD,glasses);
+        case LIVE_NOTE:case RECORD:return Actions.capture(c,cmd,glasses);
         case CAPTURE_STOP:
+          if(VoiceRecording.cancel()){CaptureService.end();return new Reply("已取消啟動錄音。","check","隨行",true);}
           if(CaptureService.active()!=null){CaptureService.end();return new Reply("正在停止收音，請稍後到筆記頁查看。","check","隨行",true);}
           if(GlassPad.active()){GlassPad.stop();return new Reply("已結束眼鏡筆記。","check","隨行",true);}
           return new Reply("目前沒有進行中的隨行錄音或筆記。","info","隨行",true);
+        case NAV_PROMPT:return Reply.prompt(cmd.value);
+        case NAV_CANCEL:return new Reply(cmd.value,"nav","隨行導航",true);
+        case WALK_PLAN:
+          if(!glasses||cmd.value.isEmpty())return Reply.failure("請先說「導航到」加地點，再核對目的地。");
+          return Actions.open(c,cmd,true);
         case WALK_STOP:
+          if(VoicePlan.cancelLaunch())return new Reply("已取消規劃。","check","隨行導航",true);
           if(MapLens.demoActive()){MapLens.main.post(MapLens::endDemo);return new Reply("已結束導航示範。","check","隨行導航",true);}
           if(WalkService.active==null)return new Reply("隨行沒有進行中的步行導航。","info","隨行導航",true);
           WalkService.end();return new Reply("已停止步行導航。","check","隨行導航",true);
         case WALK_START:
-          return new Reply(WalkService.confirm()?"已開始步行。請看「隨行」或「隨行導航」。":"請先在手機規劃並查看步行路線。","nav","隨行導航",true);
+          return new Reply(WalkService.confirm()?"已開始步行。請看「隨行」或「隨行導航」。":"請先確認目的地，等路線備妥後再說「開始步行」。","nav","隨行導航",true);
         case TURN_DEMO:
           if(MapLens.navigating())return new Reply("正在接收地圖指示，已略過示範。","nav","導航中",true);
           MapLens.main.post(MapLens::demo);

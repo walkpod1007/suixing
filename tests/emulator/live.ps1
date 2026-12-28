@@ -127,8 +127,8 @@ Assert-FieldTest ((Read-FieldEndpoint 'capture_running') -match 'idle2') 'text-o
 Assert-FieldTest ((Invoke-FieldDemo '今天有幾則筆記') -match '另有 2 份即時紀錄') 'daily count includes two sessions after deleting the audio'
 Invoke-AvdCommand @('shell','input','keyevent','KEYCODE_BACK')
 Start-FieldDemo
-$navigationHome=Get-ActiveChange 614 '導航' 'n'
-Assert-FieldTest ($navigationHome.r1 -eq '隨行導航' -and (Read-FieldState) -match 'apiCalls=0 gps=false') 'navigation alone opens destination input without GPS'
+$navigationHome=Get-ActiveChange 614 '導航' 'd'
+Assert-FieldTest ($navigationHome.r0 -eq '隨行導航' -and $navigationHome.r1.Contains('去哪裡') -and (Read-FieldState) -match 'apiCalls=0 gps=false') 'navigation alone asks for the place without GPS'
 Get-FieldScreen 'walk-home'
-$named=Get-ActiveChange 615 'Gemini，幫我步行導航到示範公園' 'n'
-Assert-FieldTest ($named.r1 -eq '確認目的地' -and (Read-FieldState) -match 'apiCalls=0 gps=false') 'Gemini vocative routes explicitly, awaits confirmation on phone'
+$named=Get-ActiveChange 615 'Gemini，幫我步行導航到示範公園' 'd'
+Assert-FieldTest ($named.r0.Contains('示範公園') -and (Read-FieldState) -match 'apiCalls=0 gps=false') 'Gemini vocative routes explicitly, awaits confirmation by voice'

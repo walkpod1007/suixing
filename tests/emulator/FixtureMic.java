@@ -37,15 +37,31 @@ final class FixtureMic {
     FixtureMic build(){if(pcm==null)throw new IllegalStateException();return new FixtureMic();}
   }
   private volatile boolean on;private int pos;
+  private byte[] keyword;
+  static volatile int wakePosition,wakeLength;
+  static FixtureMic wake(Context c)throws IOException{
+    if(!"ranchu".equals(Build.HARDWARE)||!c.getPackageName().endsWith("fielddemo"))throw new SecurityException();
+    FixtureMic input=new FixtureMic();
+    try(InputStream in=c.getAssets().open("wake.pcm");ByteArrayOutputStream buf=new ByteArrayOutputStream()){
+      byte[] b=new byte[4096];
+      for(int n;(n=in.read(b))>0;)buf.write(b,0,n);
+      input.keyword=buf.toByteArray();wakeLength=input.keyword.length;wakePosition=0;
+    }
+    return input;
+  }
   boolean setPreferredDevice(AudioDeviceInfo d){return true;}
   AudioDeviceInfo getRoutedDevice(){return null;}
-  void startRecording(){starts++;on=true;}
+  void startRecording(){if(keyword==null)starts++;on=true;}
   void stop(){on=false;}
   void release(){on=false;}
   int getRecordingState(){return on?3:0;}
   int read(byte[] out,int offset,int len,int mode){
     if(!on)return -1;SystemClock.sleep(1000L*len/32000);
     if(!on)return -1;
+    if(keyword!=null){
+      for(int i=0;i<len;i++)out[offset+i]=pos+i<keyword.length?keyword[pos+i]:0;
+      pos+=len;wakePosition=pos;return len;
+    }
     for(int i=0;i<len;i++)out[offset+i]=pcm[(pos+i)%pcm.length];
     pos+=len;return len;
   }
@@ -54,6 +70,7 @@ final class FixtureMic {
     if(method.equals("capture_tap_stop"))return tapStop()?"clicked":"unavailable";
     if(method.equals("capture_init")){
       if(CaptureService.active()!=null||GlassPad.active())return "in_use";
+      VoiceRecording.enable(c,false);
       db.getWritableDatabase().delete("take",null,null);
       install(c);starts=0;return "ready";
     }
@@ -62,6 +79,8 @@ final class FixtureMic {
       return s==null?"idle":s.ongoing()?"continuous":"limited";
     }
     if(method.equals("capture_running"))return (CaptureService.active()!=null?"active":"idle")+starts;
+    if(method.equals("capture_wake"))return wakeLength>0&&wakePosition>wakeLength-68000?"keyword":"negative";
+    if(method.equals("capture_voice"))return VoiceRecording.enabled(c)?"enabled":"disabled";
     if(method.equals("capture_left"))return Long.toString(android.database.DatabaseUtils.queryNumEntries(db.getReadableDatabase(),"block"));
     List<Notebook.Book> all=db.list(0);
     if(all.isEmpty())return "empty";

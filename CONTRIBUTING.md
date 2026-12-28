@@ -8,9 +8,10 @@
 | --- | --- | --- |
 | 同一天連續問 Gemini | [Gemini](android/src/Gemini.java)、[LensAccess](android/src/LensAccess.java)、[DayBook](android/src/DayBook.java)、[Talk](android/src/Talk.java) | 首句、追問、省略主詞、跨午夜、錯誤標題、恢復後只送一次 |
 | 表冠、收音、分頁與字體 | [field](glasses/field)、[LensReader](android/src/LensReader.java) | `node tests/talk-lens.mjs --field`，檢查長回答、停頓和末頁續聽 |
-| 日英翻繁中 | [caption](glasses/caption)、[PocketTranslator](android/src/PocketTranslator.java) | `node tests/caption.mjs`。把原文聽寫、傳到手機、本機翻譯與回到鏡片分開記錄 |
-| 步行與地圖 | [turn](glasses/turn)、[GoogleRoutes](android/src/GoogleRoutes.java)、[MapLens](android/src/MapLens.java) | `node tests/lens.mjs`，先用虛構路線測試轉向 |
-| 手機入口與文字錄影 | [MainActivity](android/src/MainActivity.java)、[LensMovie](android/src/LensMovie.java) | 在模擬器確認排版、權限預設與匯出的無聲 MP4 |
+| 日英翻繁中 | [caption](glasses/caption)、[Interpretation](android/src/Interpretation.java)、[PocketTranslator](android/src/PocketTranslator.java) | `node tests/caption.mjs` 和 `-VoiceOnly`。把聽寫、傳到手機、本機翻譯與回到鏡片分開記錄 |
+| 說地點和步行轉向 | [VoiceRoute](android/src/VoiceRoute.java)、[VoicePlan](android/src/VoicePlan.java)、[turn](glasses/turn)、[GoogleRoutes](android/src/GoogleRoutes.java) | `-NavigationOnly` 和 `node tests/lens.mjs`。用虛構路線測試改口、預覽和箭頭。切回舊頁後的追問應該接回 Gemini |
+| 綠幕和相簿 | [HomeRecorder](android/src/HomeRecorder.java)、[LensMovie](android/src/LensMovie.java)、[MovieAlbum](android/src/MovieAlbum.java) | `-GreenOnly`。確認首頁起停、每秒 30 格、無聲、相簿與 App 副本一致、無畫面不產生空片 |
+| 待命和錄音 | [WakeService](android/src/WakeService.java)、[WakePhrase](android/src/WakePhrase.java)、[VoiceRecording](android/src/VoiceRecording.java)、[CaptureService](android/src/CaptureService.java) | `-WakeOnly` 和 `-VoiceOnly`。分別驗證開關、近音、權限、收音交接、停止及通知。測試只用合成音訊 |
 | 安裝說明與網站 | [web](web)、[網頁測試](tests/web.cjs) | 手機和桌面尺寸、工坊 ID 留在瀏覽器、[實測清單](https://dev.life-os.work/pub/chatgpt-gallery/suixing-gg6vb1pgf6sap2op/check.html) |
 
 ## 並行修改的方式

@@ -22,6 +22,7 @@ public final class WalkService extends Service implements LocationListener {
   private final Handler timer=new Handler(Looper.getMainLooper());
   private LocationManager gps;
   private GoogleRoutes request;
+  private VoicePlan voice;
   private WalkRoute.Point origin;
   private long originTime,started,lastUseful;
   private int reroutes;
@@ -32,9 +33,9 @@ public final class WalkService extends Service implements LocationListener {
   WalkRoute.Tracker tracker;
   static Phase phase(){WalkService s=active;return s==null?Phase.IDLE:s.state;}
   static boolean precise(Context c){return c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
-  static void begin(Context c,String dest){
+  static void begin(Context c,String dest,long id){
     if(active!=null||dest.isEmpty()||dest.length()>180||!precise(c))throw new IllegalStateException();
-    c.startForegroundService(new Intent(c,WalkService.class).putExtra(DEST,dest));
+    c.startForegroundService(new Intent(c,WalkService.class).putExtra(DEST,dest).putExtra(VoicePlan.EXTRA,id));
   }
   static void end(){
     WalkService s=active;
@@ -66,7 +67,16 @@ public final class WalkService extends Service implements LocationListener {
     if(intent==null||STOP.equals(intent.getAction())){finishWalk("已停止步行導航。","ended");return START_NOT_STICKY;}
     if(active!=null)return START_NOT_STICKY;
     String name=intent.getStringExtra(DEST);
+    long id=intent.getLongExtra(VoicePlan.EXTRA,0);
+    if(id!=0){
+      voice=VoicePlan.take(id,name);
+      if(voice==null||!LensAccess.unlocked(this)){
+        if(voice!=null)voice.failed("已取消定位。請解鎖再試。");
+        stopSelf();return START_NOT_STICKY;
+      }
+    }
     if(name==null||name.isEmpty()||name.length()>180||!precise(this)||!Vault.routesPresent(this)){
+      if(voice!=null)voice.failed("未啟動定位，請確認精確位置權限與路線設定。");
       stopSelf();return START_NOT_STICKY;
     }
     lastMessage="";destination=name;active=this;started=SystemClock.elapsedRealtime();
@@ -81,7 +91,7 @@ public final class WalkService extends Service implements LocationListener {
     state=Phase.LOCATING;result="locating";status="正在取得精確位置…";
     MapLens.live(null,0);refresh();
     if(!listen()){finishWalk("請打開手機定位並允許精確位置。","no_location");return;}
-    timer.postDelayed(()->{if(active==this&&state==Phase.LOCATING)finishWalk("暫時沒有可靠的定位。請移至空曠處再試。","no_fix");},45000);
+    timer.postDelayed(()->{if(active==this&&state==Phase.LOCATING)finishWalk("45 秒內未取得可靠定位，已停止。請到空曠處再說一次導航地點。","no_fix");},45000);
   }
   private boolean listen(){
     if(!precise(this)||gps==null)return false;
@@ -113,6 +123,7 @@ public final class WalkService extends Service implements LocationListener {
         main.post(()->{
           if(active!=this||state!=Phase.PLANNING||request!=job)return;
           request=null;plan=route;state=Phase.READY;result="ready";status="請確認目的地和起步方向。";
+          if(voice!=null){voice.ready(route);voice=null;}
           updateForeground();refresh();
           timer.postDelayed(()->{if(active==this&&state==Phase.READY)finishWalk("預覽已結束，沒有繼續定位。","preview_expired");},120000);
         });
@@ -181,12 +192,14 @@ public final class WalkService extends Service implements LocationListener {
   @Override public void onProviderEnabled(String provider){}
   @Override public void onStatusChanged(String provider,int status,Bundle extras){}
   private void cleanup(){
+    if(voice!=null){voice.failed("步行規劃已結束。");voice=null;}
     timer.removeCallbacksAndMessages(null);unlisten();
     GoogleRoutes job=request;request=null;if(job!=null)job.cancel();
     if(active==this){active=null;MapLens.finish();}
     origin=null;plan=null;tracker=null;destination="";state=Phase.IDLE;
   }
   private void finishWalk(String message,String code){
+    if(voice!=null){voice.failed(message);voice=null;}
     result=code;lastMessage=message;cleanup();
     stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();refresh();
   }

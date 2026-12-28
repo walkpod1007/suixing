@@ -14,7 +14,8 @@ import org.json.JSONException;
 /** A recording starts only from CaptureActivity's visible confirmation button.
  * The service owns a single microphone, never starts on boot and cannot be exported. */
 public final class CaptureService extends Service {
-  private static final String CHANNEL="field.recording";
+  static final String CHANNEL="field.recording";
+  private long voiceTicket;
   private static final String END="field.capture.stop",BEGIN="field.capture.confirmed";
   private static final int ID=141;
   private static volatile CaptureService current;
@@ -35,10 +36,14 @@ public final class CaptureService extends Service {
   static boolean owns(String id){CaptureService s=current;return s!=null&&id.equals(s.session);}
   static boolean permission(Context c){return c.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
   static void start(CaptureActivity a,boolean save,boolean keepGoing){
+    start(a,save,keepGoing,0);
+  }
+  static void start(CaptureActivity a,boolean save,boolean keepGoing,long ticket){
     if(!a.visible||!a.hasWindowFocus()||!permission(a)||!LensAccess.unlocked(a)||current!=null||GlassPad.active()||Interpretation.active())
       throw new IllegalStateException("not foreground");
     last="正在啟動…";
-    a.startForegroundService(new Intent(a,CaptureService.class).setAction(BEGIN).putExtra("audio",save).putExtra("continuous",save&&keepGoing));
+    a.startForegroundService(new Intent(a,CaptureService.class).setAction(BEGIN).putExtra("audio",save)
+      .putExtra("continuous",save&&keepGoing).putExtra(VoiceRecording.EXTRA,ticket));
   }
   static void end(){CaptureService s=current;if(s!=null)s.requestStop();}
   static boolean end(int key){
@@ -57,14 +62,15 @@ public final class CaptureService extends Service {
     CaptureService s=current;
     if(s!=null){
       if(!unlocked)return LiveFrame.transcript("capture",0,0,s.head(),"手機已鎖定","", "請在 Pixel 停止");
-      return LiveFrame.transcript("capture",s.panelKey,s.count,s.head(),s.mid(),s.brief(),"單擊結束  ·  Pixel 收音");
+      return LiveFrame.transcript("capture",s.panelKey,s.count,s.head(),s.mid(),s.brief(),s.voiceControlled()?"說「停止錄音」或單擊":"單擊結束  ·  Pixel 收音");
     }
     if(unlocked&&armed>SystemClock.elapsedRealtime())
-      return LiveFrame.transcript("capture",0,0,"錄音與即時筆記","尚未收音","請先在 Pixel 按下開始","單擊返回");
+      return LiveFrame.transcript("capture",0,0,"錄音與即時筆記","尚未收音","手機可啟用眼鏡聲控錄音","單擊返回");
     return null;
   }
   boolean saves(){return audio;}
   boolean ongoing(){return continuous;}
+  boolean voiceControlled(){return voiceTicket!=0;}
   int level(){return stop?0:peak;}
   String head(){return stop?"正在儲存":!ready?"準備離線辨識":audio?"●  錄音中   "+Notebook.clock(ms):"●  即時筆記   "+Notebook.clock(ms);}
   String mid(){return !ready?"尚未開始收音":"Pixel 麥克風  ·  "+count+" 段";}
@@ -85,8 +91,11 @@ public final class CaptureService extends Service {
       if(it!=null&&END.equals(it.getAction()))requestStop();
       if(current==null)stopSelf();return START_NOT_STICKY;
     }
-    if(current!=null)return START_NOT_STICKY;
-    if(!permission(this)||!LensAccess.unlocked(this)||GlassPad.active()){
+    if(current!=null){VoiceRecording.fail(it.getLongExtra(VoiceRecording.EXTRA,0),"已有錄音進行中。");return START_NOT_STICKY;}
+    voiceTicket=it.getLongExtra(VoiceRecording.EXTRA,0);
+    if(!permission(this)||!LensAccess.unlocked(this)||GlassPad.active()||Interpretation.active()
+        ||(voiceControlled()&&!VoiceRecording.valid(this,voiceTicket))){
+      VoiceRecording.fail(voiceTicket,"請解鎖手機並確認錄音權限。");
       last="未開始，請解鎖手機並確認麥克風權限。";stopSelf();return START_NOT_STICKY;
     }
     audio=it.getBooleanExtra("audio",false);
@@ -97,12 +106,12 @@ public final class CaptureService extends Service {
       if(Build.VERSION.SDK_INT>=30)startForeground(ID,notice(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
       else startForeground(ID,notice());
     }catch(RuntimeException ex){
-      last="請在手機前景按開始，並允許麥克風。";stopSelf();return START_NOT_STICKY;
+      last="請在手機前景按開始，並允許麥克風。";VoiceRecording.fail(voiceTicket,last);stopSelf();return START_NOT_STICKY;
     }
     current=this;armed=0;last="";
     worker.execute(this::run);return START_NOT_STICKY;
   }
-  private AudioRecord microphone(){
+  static AudioRecord microphone(Context context){
     int minimum=AudioRecord.getMinBufferSize(AudioPipe.RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
     if(minimum<=0)throw new IllegalStateException("sampling");
     AudioRecord r=new AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.MIC)
@@ -110,7 +119,7 @@ public final class CaptureService extends Service {
         .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build())
       .setBufferSizeInBytes(Math.max(64000,minimum*4)).build();
     try{
-      for(AudioDeviceInfo dev:getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS)){
+      for(AudioDeviceInfo dev:context.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS)){
         if(dev.getType()==AudioDeviceInfo.TYPE_BUILTIN_MIC){r.setPreferredDevice(dev);break;}
       }
       return r;
@@ -146,6 +155,9 @@ public final class CaptureService extends Service {
     if(!r.complete){fragment=r.text;return;}
     fragment="";
     if(r.text.isEmpty())return;
+    // No command dispatch from recorded content. An isolated final stop
+    // phrase can only terminate a voice-initiated run.
+    if(voiceControlled()&&Command.endRecording(r.text)){requestStop();return;}
     db.line(session,count,at,r.text);
     String text=finalText;
     String all=text.isEmpty()?r.text:text+"\n"+r.text;
@@ -163,10 +175,12 @@ public final class CaptureService extends Service {
         if(stop||!permission(this)||!LensAccess.unlocked(this)||Interpretation.active())return;
         session=db.begin(audio?Notebook.AUDIO:Notebook.PHONE);
         pipe=new AudioPipe(audio?(seq,after,data)->db.put(session,Notebook.VOICE,seq,after,data):null,continuous);
-        mic=microphone();
-        if(stop||!LensAccess.unlocked(this))return;
+        if(!WakeService.releaseForCapture())throw new IOException("wake microphone busy");
+        mic=microphone(this);
+        if(stop||!LensAccess.unlocked(this)||(voiceControlled()&&!VoiceRecording.valid(this,voiceTicket)))return;
         mic.startRecording();
         if(mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IOException("unavailable");
+        if(voiceControlled()&&!VoiceRecording.started(this,voiceTicket))return;
         ready=true;
         input=new Thread(this::capture,"field-microphone");input.start();
         while(!inputDone||!pcm.isEmpty()){
@@ -191,6 +205,7 @@ public final class CaptureService extends Service {
       last=!error.isEmpty()?error:!ready||ms==0?"已取消，沒有開始收音。":
         (audio?"已存 "+Notebook.clock(ms)+" 錄音":"收音結束")+
         (count==0?"，沒有辨識到文字。":"，共 "+count+" 段筆記。");
+      VoiceRecording.fail(voiceTicket,last);
       fragment="";finalText="";ready=false;
       main.post(()->{
         if(current==this)current=null;
