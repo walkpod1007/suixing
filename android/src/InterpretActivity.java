@@ -17,7 +17,7 @@ public final class InterpretActivity extends FieldPage {
   TextView alternate,prepare;
   LinearLayout entry;
   LinearLayout feed;
-  TextView title,status,model,jp,en,original,translation,mode,stop,example;
+  TextView title,status,model,auto,jp,en,original,translation,mode,stop,example;
   EditText typed;
   private final Runnable pulse=new Runnable(){
     public void run(){if(visible){refresh();handler.postDelayed(this,550);}}
@@ -31,6 +31,7 @@ public final class InterpretActivity extends FieldPage {
     LinearLayout choices=row(group,13);
     jp=weight(choices,button("日文",BUTTON,GREEN,()->choose("ja")),1,0);
     en=weight(choices,button("英文",BUTTON,GREEN,()->choose("en")),1,10);
+    auto=weight(choices,button("日英自動",BUTTON,GREEN,()->choose("auto")),1,10);
     jp.setId(R.id.language_ja);en.setId(R.id.language_en);
     mode=line(group,"",15,WHITE,false,13);
     model=line(group,"",14,DIM,false,9);
@@ -107,21 +108,25 @@ public final class InterpretActivity extends FieldPage {
     prepare.setText(next?"取消下一句直譯":"下一句直接翻譯");
     prepare.setTextColor(GREEN);prepare.setBackground(shape(BUTTON,14));
     mode.setText(next?"打開眼鏡「隨行」，雙擊等「請說」再說"+label+"，免說啟動口令。鎖屏會取消。":Interpretation.captions()?(Interpretation.linked()?"已接上「隨行字幕」。定稿後先顯示原文，譯文可能晚幾秒。請保持 Pixel 解鎖。":"在 Spare 開始"+label+"原文字幕，再到眼鏡打開「隨行字幕」，雙擊串接。"):Interpretation.active()?"單擊表冠結束。要換語言，說「切換到"+(lang.equals("ja")?"英文":"日文")+"」。":
-      "連續收音用「隨行字幕」。分段聽寫用「隨行」。舊版「隨行對話」也能聽寫。兩種都在手機翻成繁中。");
+      "說「開始自動翻譯」，用「隨行」逐段聽寫。要連續收音可選日文或英文，使用「隨行字幕」。");
+    if(lang.equals("auto")&&!next)mode.setText("依聽寫原文逐句辨識日文或英文，離線翻成繁中。"+(live?"說「停止翻譯」結束。":"在眼鏡說「開始自動翻譯」。原文辨識仍由 Spare 負責。"));
+    if(Interpretation.nativeActive()&&!lang.equals("auto"))mode.setText("原生助手翻譯中。說「切換成自動翻譯」或「停止翻譯」。");
     if(signal==-1)mode.setText("尚未收到聽寫原文。若鏡片一直在聽，請停止聽寫，改在 Spare 即時字幕檢查原語言。");
     if(signal==-2)mode.setText("還沒收到眼鏡確認。請開啟「隨行字幕」並雙擊。若只有「隨行」，請先安裝字幕小程式。");
     if(signal==-3)mode.setText("還沒收到第一句原文。請看 Spare 的即時字幕是否已開始，原語言是否為"+label+"。");
     if(signal>0)mode.setText("這一句已收到 "+signal+" 段，收齊再翻譯。");
-    TextView selected=lang.equals("ja")?jp:en,other=selected==jp?en:jp;
-    selected.setBackground(shape(GREEN,14));selected.setTextColor(BASE);selected.setSelected(true);
-    other.setBackground(shape(BUTTON,14));other.setTextColor(GREEN);other.setSelected(false);
+    TextView selected=lang.equals("ja")?jp:lang.equals("en")?en:auto;
+    for(TextView item:new TextView[]{jp,en,auto}){
+      item.setBackground(shape(item==selected?GREEN:BUTTON,14));item.setTextColor(item==selected?BASE:GREEN);item.setSelected(item==selected);
+    }
     stop.setVisibility(Interpretation.active()?View.VISIBLE:View.GONE);
-    alternate.setVisibility(live?View.GONE:View.VISIBLE);
+    alternate.setVisibility(live||lang.equals("auto")?View.GONE:View.VISIBLE);
     stop.setText(Interpretation.captions()?"停止接收字幕":"結束即時翻譯");
     entry.setVisibility(live||next?View.GONE:View.VISIBLE);
     example.setVisibility(live||next?View.GONE:View.VISIBLE);
   }
   private void warm(){
+    if(lang.equals("auto")){model.setText("依每段原文使用手機上的翻譯模型");return;}
     String at=lang;model.setText("正在準備離線模型…");
     worker.execute(()->{
       String problem;

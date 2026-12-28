@@ -15,7 +15,7 @@ Required Notice: Copyright (c) 2026 Technologie Spare inc. (https://spare.cool)
 | 元件 | 使用方式 | 授權、修改與版本來源 |
 | --- | --- | --- |
 | OpenCC 1.4.2 | 擷取字典並轉成 TSV，用於繁中與臺灣用字 | [Apache 2.0](android/opencc/LICENSE.txt) · [說明](android/opencc/NOTICE) |
-| Vosk Android 0.3.75、vosk-model-small-cn-0.22 | 手機中文錄音逐字稿 | [Apache 2.0 與來源](android/speech/NOTICE) · [固定校驗值](android/speech/prepare.ps1) |
+| Vosk Android 0.3.75、vosk-model-small-cn-0.22、vosk-model-small-en-us-0.15 | 手機中文錄音逐字稿和選用的英文喚醒詞 | [Apache 2.0 與來源](android/speech/NOTICE) · [固定校驗值](android/speech/prepare.ps1) |
 | MarianMT 與 OPUS-MT | 日文、英文翻中文，保留 ONNX 模型，轉換詞表 | [來源與聲明](android/translation/NOTICE) · [固定版本和校驗碼](android/translation/sources.json) |
 | ONNX Runtime Android 1.22.0 | 手機本機推論 | [Microsoft 授權](https://github.com/microsoft/onnxruntime/blob/v1.22.0/LICENSE) 與隨 APK 附上的 ThirdPartyNotices |
 

@@ -24,6 +24,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
   static final Handler main=new Handler(Looper.getMainLooper());
   private volatile AgentServer server;
   private volatile Assistant current;
+  private final VoiceRoute destinations=new VoiceRoute();
   private volatile int turns,modelReplies,androidRequests,refused,sentEvents;
   private volatile String resultCode="none",delivery="none",lastFault="none",requestModel="none";
   private volatile String lastCheck="none";
@@ -49,7 +50,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
   private volatile LensShot latestFrame;
   private final BroadcastReceiver screenOff=new BroadcastReceiver(){
     @Override public void onReceive(Context c,Intent i){
-      clearDisplay();refreshUI();
+      cancelDestination();VoicePlan.cancelLaunch();VoiceRecording.cancel();clearDisplay();refreshUI();
     }
   };
   private boolean screenReceiver;
@@ -103,7 +104,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
     LinkService self=active;AgentServer s=self==null?null:self.server;
     return s==null||busy||!LensAccess.unlocked(self)?"offline":s.sendNotice(source,text);
   }
-  static String listenFromButton(){
+  static String requestGlassesMic(){
     LinkService self=active;AgentServer s=self==null?null:self.server;
     return s==null?"offline":busy?"wait":s.listenOnGlasses();
   }
@@ -206,6 +207,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
   }
   @Override public void onDestroy(){
     if(active==this){active=null;busy=false;handshakeAt=0;}
+    cancelDestination();VoicePlan.cancelLaunch();VoiceRecording.cancel();WakeService.end();
     latestFrame=null;
     if(screenReceiver){unregisterReceiver(screenOff);screenReceiver=false;}
     main.removeCallbacks(update);main.removeCallbacks(expireHistory);
@@ -229,6 +231,8 @@ public final class LinkService extends Service implements AgentServer.Handler {
       " keySet="+Vault.present(this)+" associated="+Actions.associated(this)+" model="+modelId());
     out.println("Field usage turns="+turns+" modelOK="+modelReplies+" android="+androidRequests+
       " failed="+refused+" deliveredToSpare="+sentEvents+" busy="+busy);
+    out.println("Field keyword active="+WakeService.active()+" input="+WakeService.listening()+
+      " triggers="+WakeService.triggers+" requested="+WakeService.queued+" voiceOptIn="+VoiceRecording.enabled(this));
     out.println("Field path result="+resultCode+" model="+requestModel+" durationMs="+elapsed+" output="+delivery+
       " written="+written+" dropped="+dropped+" rejected="+denied+" fault="+lastFault+" check="+lastCheck);
     out.println("Field lens captions="+captions()+" captionsSent="+captionsShown+" followUps="+followUps+" display=scroll"+" queued="+queued+" busyResponses="+overlap+
@@ -265,13 +269,15 @@ public final class LinkService extends Service implements AgentServer.Handler {
   public String caption(boolean close,String text)throws Exception{return Interpretation.caption(this,close,text);}
   public String captionReady(String tag,boolean unlocked){return Interpretation.ready(tag,unlocked);}
   public void expirePad(boolean unlocked){
+    if(!unlocked){cancelDestination();VoiceRecording.cancel();}else destinations.expire(SystemClock.elapsedRealtime());
     LensShot frame=latestFrame;
     if(frame!=null&&(!unlocked||SystemClock.elapsedRealtime()-frame.ms>=180000)&&latestFrame==frame){
       latestFrame=null;refreshUI();
     }
     GlassPad.expire(unlocked);Interpretation.tick(unlocked);
   }
-  public void openReader(){GlassPad.expire(false);Interpretation.reopen(readerUnlocked());}
+  public void cancelDestination(){destinations.clear();}
+  public void openReader(){cancelDestination();GlassPad.expire(false);Interpretation.reopen(readerUnlocked());}
   public long preparedTranslation(){return Interpretation.selection();}
   public String firstTranslation(long selection,int key,String phrase)throws Exception{
     return Interpretation.first(this,selection,key,phrase);
@@ -301,16 +307,22 @@ public final class LinkService extends Service implements AgentServer.Handler {
     }
     if(!unlocked)return null;
     switch(phase){
-      case LOCATING:return LiveFrame.waiting("正在定位","請等候位置更新");
-      case PLANNING:return LiveFrame.waiting("規劃步行路線","正在查詢 Google");
-      case READY:return LiveFrame.waiting("路線已備妥","核對後說「開始步行」");
+      case LOCATING:return LiveFrame.planning("正在定位","請在空曠處等候位置更新");
+      case PLANNING:return LiveFrame.planning("規劃步行路線","正在查詢 Google");
+      case READY:
+        WalkService s=WalkService.active;
+        WalkRoute route=s==null?null:s.plan;
+        if(route==null)return null;
+        return LiveFrame.preview(s.destination,route);
       case GUIDING:return LiveFrame.waiting("正在取得方向","請先看手機地圖");
       case ARRIVED:return LiveFrame.closed("已抵達","請確認所在位置");
       case FAILED:return LiveFrame.closed("步行規劃未完成","請在 Pixel 查看原因");
       default:break;
     }
     if(WalkActivity.choosing())return WalkActivity.emptyTarget?
-      LiveFrame.waiting("隨行導航","雙擊說「導航到…」"):LiveFrame.waiting("確認目的地","在手機規劃步行路線");
+      LiveFrame.planning("隨行導航","雙擊，直接說地點"):LiveFrame.waiting("確認目的地","也可雙擊說「導航到…」");
+    if(!MainActivity.navigationMode().isEmpty()&&preferred.isEmpty()&&!Interpretation.prepared())
+      return LiveFrame.planning("隨行導航","雙擊，直接說地點");
     if(preferred.isEmpty()&&Interpretation.prepared()){
       String label=InterpretText.name(Interpretation.choice());
       return LiveFrame.closed(label+" → 繁中","雙擊後，直接說"+label);
@@ -340,6 +352,12 @@ public final class LinkService extends Service implements AgentServer.Handler {
     main.removeCallbacks(update);main.post(update);
   }
   public AgentServer.Reply turn(String utterance,ModelStream.Sink sink,boolean check){
+    return dispatch("spare",utterance,sink,check);
+  }
+  public AgentServer.Reply readerTurn(String app,String utterance,ModelStream.Sink sink){
+    return dispatch(app,utterance,sink,false);
+  }
+  private AgentServer.Reply dispatch(String source,String utterance,ModelStream.Sink sink,boolean check){
     Assistant a=new Assistant();current=a;
     if(active!=this)return AgentServer.Reply.failure("語音已暫停。");
     if(check){
@@ -351,15 +369,28 @@ public final class LinkService extends Service implements AgentServer.Handler {
     }
     long started=SystemClock.elapsedRealtime();
     resultCode="running";delivery=sink==null?"page":"pending";requestModel="none";
+    WakeService.pause(3200);
     busy=true;turns++;lastQuestion=Taiwan.spoken(utterance);lastResult="";
     lensTurn=SystemClock.elapsedRealtimeNanos();state("received");
     try{
-      Command intent=Assistant.parse(this,utterance);
+      Command parsed=Assistant.parse(this,utterance);
+      if("spare".equals(source)&&(Interpretation.nativeActive()||parsed.kind==Command.Kind.INTERPRET)){
+        cancelDestination();
+        MainActivity.clearVoiceEntry();
+        // Do not copy translated speech to the chat preview or its history.
+        lastQuestion="";lastResult="";resultCode="interpret";
+        return Interpretation.nativeTurn(this,parsed,utterance);
+      }
+      String visibleMode=WalkActivity.choosing()&&WalkActivity.emptyTarget?"walking":MainActivity.navigationMode();
+      Command intent=destinations.resolve(source,utterance,parsed,visibleMode,Vault.routesPresent(this),
+        WalkService.active!=null||VoicePlan.inFlight(),readerUnlocked(),SystemClock.elapsedRealtime());
+      if(!visibleMode.isEmpty()||intent.kind==Command.Kind.NAV_PROMPT||intent.kind==Command.Kind.NAV_CANCEL||intent.kind==Command.Kind.WALK_PLAN)
+        MainActivity.clearVoiceEntry();
       if(intent.kind==Command.Kind.ASK||intent.kind==Command.Kind.TRANSLATE)requestModel=modelId();
       AgentServer.Reply result=a.run(this,intent,true,sink);
       resultCode=a.outcome;
       if(result.icon.equals("alert")){refused++;lastFault=resultCode;}
-      else if(intent.kind==Command.Kind.ROUTE||intent.kind==Command.Kind.WALK_HOME||intent.kind==Command.Kind.OPEN||intent.kind==Command.Kind.RECORD||intent.kind==Command.Kind.LIVE_NOTE)androidRequests++;
+      else if(intent.kind==Command.Kind.ROUTE||intent.kind==Command.Kind.WALK_PLAN||intent.kind==Command.Kind.WALK_HOME||intent.kind==Command.Kind.OPEN||intent.kind==Command.Kind.RECORD||intent.kind==Command.Kind.LIVE_NOTE)androidRequests++;
       else if(!intent.value.isEmpty()&&(intent.kind==Command.Kind.ASK||intent.kind==Command.Kind.TRANSLATE))modelReplies++;
       if(active==this){
         lastResult=result.text;answeredAt=System.currentTimeMillis();

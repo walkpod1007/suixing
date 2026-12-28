@@ -19,7 +19,9 @@ final class HomeRecorder {
     LinearLayout controls=h.box(true);h.add(bar,controls,0);
     button=h.button("開始綠幕錄影",MINT,SEA,this::toggle);
     h.cell(controls,button,1.55f,49,0);
-    h.cell(controls,h.button("我的影片",INK,PANEL,()->h.startActivity(new Intent(h,FilmActivity.class))),1,49,8);
+    TextView movies=h.button("我的影片",INK,PANEL,()->h.startActivity(new Intent(h,FilmActivity.class)));
+    movies.setId(R.id.open_movies);
+    h.cell(controls,movies,1,49,8);
     detail=h.label("",13,SUB,false);h.add(bar,detail,6);
   }
   static void ask(Activity host,boolean key,boolean quick,Runnable refresh){

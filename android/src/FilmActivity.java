@@ -48,6 +48,7 @@ public final class FilmActivity extends FieldPage {
     demo=action(page,"製作 10 秒示範影片",BUTTON,GREEN,()->{
       if(!exporting&&!LensFilm.active()&&!LensFilm.busy){LensFilm.example(this,chroma);update();}
     });
+    demo.setId(R.id.make_movie_sample);
     line(page,"影片依照隨行送往鏡片的文字和時間重建，不含眼前實景、聲音或其他 App。鏡片實際字形、表冠提示和接收時間可能不同。",14,DIM,false,15);
     line(page,"我的影片",18,WHITE,true,21);
     list=add(page,column(),5,0);
@@ -107,7 +108,10 @@ public final class FilmActivity extends FieldPage {
       if(MovieAlbum.supported()){
         LinearLayout album=row(box,7);
         Uri uri=MovieAlbum.receipt(this,file);
-        if(uri==null)weight(album,button("存到手機相簿",BUTTON,GREEN,()->publish(file)),1,0);
+        if(uri==null){
+          TextView save=weight(album,button("存到手機相簿",BUTTON,GREEN,()->publish(file)),1,0);
+          if(file.equals(all.get(0))&&file.getName().startsWith("sample_green_"))save.setId(R.id.save_green_sample);
+        }
         else{
           weight(album,button("開啟相簿影片",BUTTON,GREEN,()->openCopy(file,uri,false)),1,0);
           weight(album,button("分享影片",BUTTON,GREEN,()->openCopy(file,uri,true)),1,7);
@@ -200,6 +204,13 @@ public final class FilmActivity extends FieldPage {
       .setNegativeButton("保留",null).setPositiveButton("刪除",(d,w)->{
         if(!LensFilm.remove(this,file))explain("無法刪除。");else{LensFilm.status="";library();}
       }).show();
+  }
+  @Override public void dump(String prefix,java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args){
+    if(args==null||!java.util.Arrays.asList(args).contains("field-test-controls")){
+      super.dump(prefix,fd,out,args);return;
+    }
+    if(visible&&!exporting&&!LensFilm.active()&&!LensFilm.busy&&chroma)
+      MainActivity.dumpDemoControls(this,out,R.id.make_movie_sample,R.id.save_green_sample);
   }
   @Override protected void onResume(){super.onResume();watch.run();}
   @Override protected void onPause(){if(player!=null)player.pause();super.onPause();}

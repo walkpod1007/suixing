@@ -23,7 +23,7 @@ public final class TalkTile extends TileService {
   static String start(Context c){
     String reason=problem(c);
     if(!reason.isEmpty())return reason;
-    String status=LinkService.listenFromButton();
+    String status=LinkService.requestGlassesMic();
     return "queued".equals(status)?"看到眼鏡提示後請說話":"wait".equals(status)?"請稍候 10 秒再試":"請重新連接眼鏡";
   }
   static void request(Activity a){

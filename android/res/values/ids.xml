@@ -8,6 +8,9 @@
     <item name="test_dialogue" type="id"/>
     <item name="test_fixed_text" type="id"/>
     <item name="test_local_weather" type="id"/>
+    <item name="open_movies" type="id"/>
+    <item name="make_movie_sample" type="id"/>
+    <item name="save_green_sample" type="id"/>
     <item name="open_preferences" type="id"/>
     <item name="lens_preview" type="id"/>
     <item name="lens_expand" type="id"/>

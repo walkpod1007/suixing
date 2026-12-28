@@ -25,7 +25,8 @@ public final class CaptureActivity extends Activity {
   private final Handler main=new Handler(Looper.getMainLooper());
   private ScrollView scroll;
   private LinearLayout page,items;
-  private TextView state,info,body,partial,notice,record,unlimited,textButton,stop,bar,play;
+  private TextView state,info,body,partial,notice,record,unlimited,textButton,stop,bar,play,voice;
+  private long voiceTicket;
   private Level wave;
   private boolean selected,detail,hadSession,fromVoice,requestInFlight;
   private String playing="";
@@ -77,8 +78,18 @@ public final class CaptureActivity extends Activity {
   }
   @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);receive(i);home();}
   private void receive(Intent i){
+    voiceTicket=i.getLongExtra(VoiceRecording.EXTRA,0);i.removeExtra(VoiceRecording.EXTRA);
     selected=i.getBooleanExtra("sound",true);fromVoice=i.getBooleanExtra("voice",false);
     if(fromVoice&&CaptureService.active()==null)CaptureService.invite();
+    if(voiceTicket!=0)main.post(this::acceptVoice);
+  }
+  private void acceptVoice(){
+    if(voiceTicket==0||!visible||!hasWindowFocus()||detail||requestInFlight)return;
+    long once=voiceTicket;voiceTicket=0;
+    VoiceRecording.accept(this,once);
+  }
+  @Override public void onWindowFocusChanged(boolean focused){
+    super.onWindowFocusChanged(focused);if(focused)acceptVoice();
   }
   private void title(String t){
     TextView v=line(page,"‹   隨行     /     "+t,16,ACC,true,0);
@@ -100,9 +111,31 @@ public final class CaptureActivity extends Activity {
       record=button(page,"改用錄音＋即時筆記",BTN,ACC,()->start(true));
     }
     unlimited=button(page,"持續錄音至手動停止",BTN,ACC,()->start(true,true));
+    voice=button(page,"啟用眼鏡聲控錄音",BTN,ACC,this::toggleVoice);
     stop=button(page,"停止並儲存",RED,WARN,()->{if(GlassPad.active())GlassPad.stop();else CaptureService.end();});
     bar=line(page,"我的紀錄",19,IN,true,24);items=add(page,column(),0,0);
     offset=0;list();scroll.post(()->scroll.scrollTo(0,0));refresh();
+  }
+  private void toggleVoice(){
+    if(!visible||!hasWindowFocus()||requestInFlight||!LensAccess.unlocked(this)||CaptureService.active()!=null)return;
+    if(VoiceRecording.enabled(this)){
+      VoiceRecording.enable(this,false);CaptureService.last="已關閉聲控錄音。";refresh();return;
+    }
+    if(!VoiceRecording.notification(this)){
+      Toast.makeText(this,"請先開啟隨行通知和錄音停止按鈕，方便隨時停止。",Toast.LENGTH_LONG).show();return;
+    }
+    new AlertDialog.Builder(this).setTitle("允許眼鏡口令啟動手機錄音？")
+      .setMessage("請先取得在場者同意。眼鏡聽到「開始錄音」後，手機解鎖且隨行錄音頁能開啟時，Pixel 麥克風才會啟動。沒有聲紋驗證，其他人的口令也可能被辨認。\n\n「開始錄音」最長 30 分鐘。「開始持續錄音」會錄到你停止或空間不足，鎖屏後也會繼續。聲音和逐字稿加密存在手機。\n\n說「停止錄音」或按通知停止。啟用本身不會開始錄音。")
+      .setNegativeButton("取消",null)
+      .setPositiveButton("僅啟用聲控",(d,w)->{
+        if(!CaptureService.permission(this)){
+          requestInFlight=true;requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},43);
+        }else enableVoice();
+      }).show();
+  }
+  private void enableVoice(){
+    CaptureService.last=VoiceRecording.enable(this,true)?"已啟用，尚未錄音。請對眼鏡說「開始錄音」。":"未啟用，請檢查手機解鎖、通知和麥克風權限。";
+    refresh();
   }
   private void start(boolean audio){start(audio,false);}
   private void start(boolean audio,boolean continuous){
@@ -121,8 +154,9 @@ public final class CaptureActivity extends Activity {
   }
   @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
     super.onRequestPermissionsResult(code,permissions,grants);
-    if(code!=42)return;
+    if(code!=42&&code!=43)return;
     requestInFlight=false;
+    if(code==43&&grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED){enableVoice();return;}
     CaptureService.last=grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED?
         "麥克風已授權。請再按一次開始。":"未授權麥克風，仍可使用眼鏡文字筆記。";
     if(!detail)refresh();
@@ -147,6 +181,8 @@ public final class CaptureActivity extends Activity {
     if(active!=hadSession){if(!active){offset=0;list();wave.reset();}hadSession=active;}
     record.setVisibility(active||pending?View.GONE:View.VISIBLE);
     unlimited.setVisibility(record.getVisibility());
+    voice.setVisibility(record.getVisibility());
+    write(voice,VoiceRecording.enabled(this)?"關閉眼鏡聲控錄音":"啟用眼鏡聲控錄音");
     textButton.setVisibility(active||pending?View.GONE:View.VISIBLE);
     stop.setVisibility(active?View.VISIBLE:View.GONE);
     items.setVisibility(active?View.GONE:View.VISIBLE);bar.setVisibility(items.getVisibility());
@@ -157,9 +193,12 @@ public final class CaptureActivity extends Activity {
       CaptureService.last.isEmpty()?"說話時顯示逐字稿。停頓後分段儲存，回來可以再聽。":CaptureService.last);
     write(partial,s==null?"":recent(s.partial()));partial.setVisibility(partial.length()==0?View.GONE:View.VISIBLE);
     write(notice,!pad.isEmpty()?"眼鏡逐段聽寫，只留文字。說「結束筆記」或單擊表冠即可停止。":
+       s!=null&&s.voiceControlled()?"說「停止錄音」或按通知停止。"+(s.ongoing()?"持續錄音至手動停止或空間不足。":"最長 30 分鐘。")+"鎖屏後仍會收音，內容加密留在手機。":
        s!=null?(s.ongoing()?"持續錄音，空間不足會自動停止。":s.saves()?"錄音與逐字稿，最長 30 分鐘。":"只有逐字稿，最長 30 分鐘。")+"加密保存在這支 Pixel，鎖屏後仍會收音，可從系統通知停止。":
        "請先取得在場者同意。預設 30 分鐘，選「持續錄音」可跨過 30 分鐘，鎖屏後繼續，每小時約 115 MB。紀錄只在手機加密保存。");
-    if(s!=null)wave.push(s.level());
+    if(s!=null){
+      wave.push(s.level());
+    }
   }
   private String date(Notebook.Book b){return new SimpleDateFormat("MM/dd  HH:mm",Locale.TAIWAN).format(new Date(b.at));}
   private void list(){
@@ -258,7 +297,10 @@ public final class CaptureActivity extends Activity {
   }
   private void back(){if(detail)home();else finish();}
   @Override public void onBackPressed(){back();}
-  @Override public void onResume(){super.onResume();visible=true;Actions.visible=true;tick.run();}
-  @Override public void onPause(){visible=false;Actions.visible=false;main.removeCallbacks(tick);halt();super.onPause();}
+  @Override public void onResume(){super.onResume();visible=true;Actions.visible=true;tick.run();acceptVoice();}
+  @Override public void onPause(){
+    if(voiceTicket!=0){VoiceRecording.fail(voiceTicket,"手機已離開錄音頁，沒有開始。");voiceTicket=0;}
+    visible=false;Actions.visible=false;main.removeCallbacks(tick);halt();super.onPause();
+  }
   @Override public void onDestroy(){if(fromVoice)CaptureService.dismiss();generation++;jobs.shutdown();player.shutdown();super.onDestroy();}
 }

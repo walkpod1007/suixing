@@ -64,10 +64,77 @@ public final class PhoneTest {
     Command c=Command.parse(input,"英文","walking");
     check(c.kind==kind&&value.equals(c.value)&&option.equals(c.option),input+" -> "+c.kind+" ("+c.value+", "+c.option+")");
   }
+  static Command voice(VoiceRoute state,String text,long tick){
+    return state.resolve("field",text,Command.parse(text,"英文","walking"),"",true,false,true,tick);
+  }
+  static void spokenPlaces()throws Exception{
+    VoiceRoute state=new VoiceRoute();
+    cmd("確認規劃",WALK_PLAN,"","walking");
+    cmd("确认规划。",WALK_PLAN,"","walking");
+    check(voice(state,"我要導航",100).kind==NAV_PROMPT,"explicit voice prompt");
+    check(voice(state,"台北车站。",300).value.contains("台北車站"),"place as second utterance, normalized");
+    check(voice(state,"開始步行",400).kind==NAV_PROMPT,"starting is not permission to plan");
+    Command correction=voice(state,"不對，改去台北 101",600);
+    check(correction.kind==NAV_PROMPT&&correction.value.contains("台北 101")&&!correction.value.contains("不對"),"correction without filler");
+    check(voice(state,"改去至善路一段",700).value.contains("至善路一段"),"proper names preserve initial character");
+    check(voice(state,"好的",750).kind==NAV_PROMPT,"filler cannot approve");
+    Command result=voice(state,"確認規劃",800);
+    check(result.kind==WALK_PLAN&&result.value.equals("至善路一段"),"exact correction tied to confirmation");
+    check(voice(state,"確認規劃",805).kind==NAV_CANCEL,"no duplicate launches");
+    check(voice(state,"導航到示範公園",900).kind==NAV_PROMPT,"one-shot prompt");
+    check(voice(state,"取消",1000).kind==NAV_CANCEL&&!state.pending(),"cancel before GPS");
+    check(voice(state,"日本有下雪嗎？",1100).kind==ASK,"return to conversation");
+    for(String reason:List.of("取消導航","記筆記，導航到公司","翻成日文，導航到公園","全新話題","開始即時筆記","說明","結束對話")){
+      voice(state,"我想導航",1200);
+      check(voice(state,reason,1300).kind!=ROUTE&&!state.pending(),"navigation interrupted by "+reason);
+    }
+    voice(state,"帶我去公園",1600);
+    check(voice(state,"確認規劃",1600+VoiceRoute.LIMIT_MS).kind==NAV_CANCEL,"expired confirmation");
+    voice(state,"導航到示範公園",100000);
+    Command yes=Command.parse("確認規劃","英文","walking");
+    check(state.resolve("spare","確認規劃",yes,"",true,false,true,100300).kind==NAV_CANCEL,"another voice channel cannot plan");
+    voice(state,"導航到示範公園",100500);
+    check(state.resolve("field","確認規劃",yes,"",true,false,false,100600).kind==NAV_CANCEL,"lock cancels");
+    voice(state,"導航到示範公園",100700);
+    check(state.resolve("field","確認規劃",yes,"",false,false,true,100800).kind==NAV_CANCEL,"no silent provider switch");
+    Command name=Command.parse("示範公園","英文","walking");
+    for(String follow:List.of("我是說現在。","不是啦，我是說現在","我問的是今天","那明天呢？","那裡呢")){
+      Command parsed=Command.parse(follow,"英文","walking");
+      check(state.resolve("field",follow,parsed,"walking",true,false,true,100900).kind==ASK&&!state.pending(),"chat follow-up is not a destination "+follow);
+    }
+    check(state.resolve("field","示範公園",name,"walking",true,false,true,101000).kind==NAV_PROMPT,"visible destination entry accepts a bare place");
+    check(voice(state,"確認規劃",101300).value.equals("示範公園"),"destination on screen");
+    check(state.resolve("field","示範公園",name,"",true,false,true,101600).kind==ASK,"ordinary place is still a question");
+    state.resolve("field","我要導航",Command.parse("我要導航","英文","walking"),"",false,false,true,102000);
+    check(state.resolve("field","示範公園",name,"",false,false,true,102100).kind==NAV_PROMPT,"Maps still confirms bare place");
+    check(state.resolve("field","確認規劃",yes,"",false,false,true,102200).kind==ROUTE,"no key uses Maps");
+    LensReader.Turn q=new LensReader.Turn("321","我要導航",true);
+    q.complete(AgentServer.Reply.prompt("要去哪裡？"));
+    check(q.panel("321").isEmpty()&&!q.allowNext("321"),"no early destination microphone");
+    q.view(0,true);
+    check(q.allowNext("321")&&!q.allowNext("321"),"one place response, no extra press");
+    LensReader.Turn p=new LensReader.Turn("322","確認規劃",true);
+    java.util.concurrent.CompletableFuture<AgentServer.Reply> future=new java.util.concurrent.CompletableFuture<>();
+    p.complete(AgentServer.Reply.locating(future));
+    check(p.view(0,true).optString("mode").equals("live")&&!p.allowNext("322"),"no microphone while GPS pending");
+    future.complete(AgentServer.Reply.prompt("路線已備妥，請說開始步行"));
+    check(p.view(0,true).optString("mode").equals("done")&&p.allowNext("322")&&!p.allowNext("322"),"same preview ticket gets one start prompt");
+  }
   static void media()throws Exception{
     cmd("開始日文翻譯。",INTERPRET,"","ja");
     cmd("开始英语翻译",INTERPRET,"","en");
     cmd("開啟即時翻譯",INTERPRET,"","default");
+    cmd("開始自動翻譯。",INTERPRET,"","auto");
+    cmd("开始自动翻译",INTERPRET,"","auto");
+    cmd("聲控 自動翻譯",INTERPRET,"","auto");
+    cmd("開始翻譯",INTERPRET,"","auto");
+    cmd("停止自動翻譯",INTERPRET_STOP,"","");
+    cmd("開始自動翻譯會怎樣？",ASK,"開始自動翻譯會怎樣？","");
+    check(InterpretText.detect("明日は JR で行きます。").equals("ja"),"mixed Japanese sentence");
+    check(InterpretText.detect("Where is the ticket office?").equals("en"),"automatic English");
+    check(InterpretText.detect("東京駅").equals("ja")&&InterpretText.detect("請問車站在哪裡").isEmpty(),"known kanji or reject ambiguity");
+    check(InterpretText.detect("請問ABC").isEmpty()&&InterpretText.detect("239").isEmpty(),"do not guess");
+    check(InterpretText.switchTo("切換成自動翻譯").equals("auto"),"back to automatic");
     cmd("開啟英文口譯",INTERPRET,"","en");
     cmd("開始日翻中",INTERPRET,"","ja");
     cmd("Start English translation",INTERPRET,"","en");
@@ -146,11 +213,48 @@ public final class PhoneTest {
   }
   static void commands(){
     cmd("導航",WALK_HOME,"","walking");
+    cmd("要導航",WALK_HOME,"","walking");
+    cmd("我要開導航",WALK_HOME,"","walking");
+    cmd("隨行，幫我開個導航。",WALK_HOME,"","walking");
+    cmd("我想要導航",WALK_HOME,"","walking");
+    cmd("請問可以幫我導航嗎？",WALK_HOME,"","walking");
+    cmd("可以幫我導航一下嗎？",WALK_HOME,"","walking");
+    cmd("幫我導航到",WALK_HOME,"","walking");
+    cmd("我想請你幫我導航，到台北車站。",ROUTE,"台北車站","walking");
+    cmd("我要導航。我要去台北車站。",ROUTE,"台北車站","walking");
+    cmd("我想要導航去台北 101。",ROUTE,"台北 101","walking");
+    cmd("開導航到台中車站",ROUTE,"台中車站","walking");
+    cmd("可以幫我導航到台中車站嗎？",ROUTE,"台中車站","walking");
+    cmd("我現在要導航到台北車站",ROUTE,"台北車站","walking");
+    cmd("用 Google 地圖幫我導航到台北車站",ROUTE,"台北車站","walking");
+    cmd("請幫我規劃步行路線到台北車站",ROUTE,"台北車站","walking");
+    cmd("幫我導航到台北車站要多久？",ASK,"幫我導航到台北車站要多久？","");
+    cmd("導航功能怎麼開？",ASK,"導航功能怎麼開？","");
     cmd("請幫我打開導航",WALK_HOME,"","walking");
     cmd("Gemini，幫我步行導航到示範公園",ROUTE,"示範公園","walking");
     cmd("Gemini 是什麼？",ASK,"Gemini 是什麼？","");
+    cmd("Hey RayNeo",CONVERSATION,"","");
+    cmd("開始連續對話",CONVERSATION,"","");
+    cmd("隨行，繼續今天的對話。",CONVERSATION,"","");
+    cmd("聲控連續對話",CONVERSATION,"","");
+    cmd("Hey Ray Neo，開始連續對話！",CONVERSATION,"","");
+    cmd("結束連續對話。",END,"","");
+    cmd("Hello RayNeo 帶我去臺北車站",ROUTE,"臺北車站","walking");
+    cmd("Hey RayNeo，聲控導航",WALK_HOME,"","walking");
+    cmd("聲控導航怎麼用？",ASK,"聲控導航怎麼用？","");
+    cmd("隨行，開始連續對話是什麼？",ASK,"開始連續對話是什麼？","");
+    cmd("記筆記 Hello RayNeo 開始錄音",NOTE,"Hello RayNeo 開始錄音","");
     cmd("Gemini，開始錄音。",RECORD,"","");
     cmd("開始即時錄音",RECORD,"","");
+    cmd("開始持續錄音",RECORD,"","continuous");
+    cmd("开始连续录音",RECORD,"","continuous");
+    cmd("聲控開始錄音",RECORD,"","");
+    cmd("錄音",RECORD,"","manual");
+    cmd("打開錄音",RECORD,"","manual");
+    cmd("停止持續錄音",CAPTURE_STOP,"","");
+    check(Command.endRecording("隨行，停止錄音。")&&Command.endRecording("结束录音"),"explicit stop phrase");
+    check(!Command.endRecording("他說要停止錄音")&&!Command.endRecording("錄音的時候不要停止錄音"),"not an isolated stop");
+    cmd("如何開始持續錄音？",ASK,"如何開始持續錄音？","");
     cmd("請幫我開始即時筆記",LIVE_NOTE,"","");
     cmd("开始即时笔记",LIVE_NOTE,"","");
     cmd("隨行，結束筆記",CAPTURE_STOP,"","");
@@ -188,7 +292,7 @@ public final class PhoneTest {
     cmd("記筆記，目前用什麼模型",NOTE,"目前用什麼模型","");
     cmd("你目前用什麼模型做翻譯比較好？",ASK,"你目前用什麼模型做翻譯比較好？","");
     cmd("叫出地圖",OPEN,"Google 地圖","");
-    cmd("叫出地圖導航",OPEN,"Google 地圖","");
+    cmd("叫出地圖導航",WALK_HOME,"","walking");
     cmd("我要導航去台南火車站",ROUTE,"台南火車站","walking");
     cmd("你可以幫我開啟手機上的相機嗎？",OPEN,"相機","");
     cmd("导航是什么",ASK,"导航是什么","");
@@ -790,7 +894,31 @@ public final class PhoneTest {
     }
     try(AgentServer next=new AgentServer(KEY,handler,SAMPLE)){next.start();check(!next.live(),"clean reconnect");}
   }
+  static void keyword()throws Exception{
+    JSONObject e=new JSONObject().put("text","hello ray neo");
+    JSONArray words=new JSONArray();
+    for(String word:new String[]{"hello","ray","neo"}){
+      int n=words.length();
+      words.put(new JSONObject().put("word",word).put("start",0.3*n).put("end",0.3*(n+1)).put("conf",0.96));
+    }
+    check(!WakePhrase.matches(e),"no partial or missing word metadata");
+    e.put("result",words);
+    check(WakePhrase.matches(e),"final keyword");
+    JSONArray after=new JSONArray().put(new JSONObject().put("word","[unk]").put("start",0.0).put("end",0.8));
+    for(int j=0;j<3;j++)after.put(new JSONObject(words.getJSONObject(j).toString()).put("start",2+0.3*j).put("end",2+0.3*(j+1)));
+    JSONObject ambient=new JSONObject().put("result",after).put("text","[unk] hello ray neo");
+    check(WakePhrase.matches(ambient),"isolated keyword after ambient noise");
+    after.getJSONObject(0).put("end",1.9);
+    check(!WakePhrase.matches(ambient),"no silence after unrelated speech");
+    check(!WakePhrase.matches(new JSONObject().put("partial","hello ray neo").put("result",words)),"provisional phrase ignored");
+    check(!WakePhrase.matches(new JSONObject().put("text","hello ray neo start recording").put("result",words)),"no combined commands");
+    words.getJSONObject(2).put("conf",0.4);
+    check(!WakePhrase.matches(e),"uncertain keyword");
+    words.getJSONObject(2).put("conf",1.0).put("start",1.6).put("end",2.0);
+    check(!WakePhrase.matches(e),"long gap does not join two unrelated speakers");
+  }
   public static void main(String[] args)throws Exception{
+    keyword();
     captionWire();
     Taiwan.load(new FileInputStream(args[0]));
     check(Taiwan.ready(),"dictionary loaded");
@@ -830,6 +958,6 @@ public final class PhoneTest {
     check(text.equals("回答成功。")&&chunks.equals(Arrays.asList("回答","成功。")),"model stream");
     try{ModelStream.read(new ByteArrayInputStream(b(frames)),part->{});throw new AssertionError("truncated");}catch(EOFException ok){checks++;}
     try{ModelStream.read(new ByteArrayInputStream(b("data: {\"type\":\"error\"}\n\n")),part->{});throw new AssertionError("refusal");}catch(IOException ok){checks++;}
-    media();commands();panelTests();audioTests();navigation();WalkRouteTest.run();TalkTest.run();runServer();System.out.println(checks+" checks passed");
+    media();commands();spokenPlaces();panelTests();audioTests();navigation();WalkRouteTest.run();TalkTest.run();runServer();System.out.println(checks+" checks passed");
   }
 }

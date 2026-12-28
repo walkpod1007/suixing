@@ -76,20 +76,26 @@ final class PocketTranslator {
     boolean ok(){return issue.isEmpty()&&!value.isEmpty();}
   }
   static Output translate(Context context,String lang,String text){
+    if("auto".equals(lang)){
+      String detected=InterpretText.detect(text);
+      if(detected.isEmpty())return new Output("",text!=null&&text.length()>560?"long":"wrong");
+      return translate(context,detected,text);
+    }
     Context c=context.getApplicationContext();
     String reject=InterpretText.check(lang,text);
     if(!reject.isEmpty())return new Output("",reject);
     Future<Output> result=lane.submit(()->{
       long started=SystemClock.elapsedRealtime();
       try{
-        String problem=load(c,lang);
-        if(!problem.isEmpty())return new Output("",problem);
+        Assistant.prepare(c);
         ArrayList<String> answers=new ArrayList<>();
         for(String s:InterpretText.clauses(text,lang)){
           if(Thread.currentThread().isInterrupted()||SystemClock.elapsedRealtime()-started>8500L)return new Output("","long");
           String out=TravelTerms.match(lang,s);
           if(out.isEmpty())out=InterpretText.greeting(lang,s);
           if(out.isEmpty()){
+            String problem=load(c,lang);
+            if(!problem.isEmpty())return new Output("",problem);
             int[] ids=pieces.encode(s);
             if(ids.length<2||ids.length>128)return new Output("","long");
             out=InterpretText.polish(pieces.decode(runModel(handle,ids)));

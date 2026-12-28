@@ -1,5 +1,7 @@
 This app includes unmodified native libraries from Vosk Android 0.3.75
-and the Vosk small Chinese model 0.22, both licensed under Apache 2.0.
+and the Vosk small Chinese 0.22 and US English 0.15 models, all
+licensed under Apache 2.0. The English model is used for the optional
+on-device wake phrase.
 Vosk is developed by Alpha Cephei and its contributors.
 https://github.com/alphacep/vosk-api
 https://alphacephei.com/vosk/models
