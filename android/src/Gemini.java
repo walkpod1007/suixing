@@ -51,12 +51,19 @@ final class Gemini {
       Talk.Stream stream=glasses&&sink!=null?new Talk.Stream(sink,traditional):null;
       DayBook book=new DayBook(c,plan,false);
       LensAccess.Job job=LensAccess.ask(c,plan,question,stream,book);
-      if(job.anchored&&TalkStore.get(c).valid(state)){
-        book.remember(c,job.sent);
+      if((job.anchored||job.submitted)&&TalkStore.get(c).valid(state)){
+        // An interrupted, translated or graphics-only turn has no new
+        // archived pair. A previous question/answer must not match it.
+        book.remember(c,job.sent,!job.anchored||!history||stop||!"ok".equals(job.code));
         if(job.opened&&(!history||!"ok".equals(job.code)||stop)){
           try{TalkStore.get(c).acknowledgeOpening(state,start);}
           catch(RuntimeException e){savingError=true;}
         }
+      }
+      if("visual_only".equals(job.code)&&!stop&&LensAccess.unlocked(c)){
+        outcome="gemini_visual_only";
+        String notice="Gemini 只回了圖卡，沒有可讀文字。\n可接著問「請用文字說明」。";
+        return glasses?AgentServer.Reply.listen(notice):new AgentServer.Reply(notice);
       }
       if("partial".equals(job.code)&&!stop&&LensAccess.unlocked(c)){
         outcome="gemini_partial";

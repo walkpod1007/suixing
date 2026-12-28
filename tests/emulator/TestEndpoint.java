@@ -106,6 +106,7 @@ public final class TestEndpoint extends ContentProvider {
       try{
         TalkStore store=TalkStore.get(getContext());
         long t=System.currentTimeMillis();String value="fail";
+        if(method.equals("history_window"))value=verifyRollingWeek(store,t);
         if(method.equals("history_wipe")){store.clear();DayBook.forget(getContext());LinkService.clearReader();value="empty";}
         if(method.equals("history_previous_day")){
           store.clear();DayBook.forget(getContext());LinkService.clearReader();
@@ -193,6 +194,67 @@ public final class TestEndpoint extends ContentProvider {
       }catch(Exception e){b.putString("value","failed");}
     }
     return b;
+  }
+  // Keep real clocks and account history untouched. Exercise the Android
+  // store using one deterministic timeline in the disposable test package.
+  private String verifyRollingWeek(TalkStore store,long now)throws Exception{
+    if(!("com.dog3c."+"fielddemo").equals(getContext().getPackageName()))throw new SecurityException();
+    final long day=24L*60*60*1000;
+    if(Talk.KEEP_MS!=7*day)return "duration";
+    java.util.Calendar noon=java.util.Calendar.getInstance();
+    noon.setTimeInMillis(now);
+    noon.set(java.util.Calendar.HOUR_OF_DAY,12);
+    final long start=noon.getTimeInMillis()-6*day;
+    store.clear();
+    try{
+      long at=start;
+      for(int i=0;i<27;i++){
+        int date=i/3,slot=i%3;
+        at=start+date*day+slot*1000L;
+        if(slot==0&&store.lastGlasses(at-1)!=null)return "prior_day_lens";
+        // At exactly 168 hours the matching old row is no longer eligible.
+        if(i>=21&&store.page(Long.MAX_VALUE,at-1).count!=21)return "expired_early";
+        String question="問["+i+"]",reply="答["+i+"]";
+        TalkStore.Snapshot s=store.begin(question,at);
+        boolean nextDay=date>0&&slot==0;
+        if(s.plan.newDay!=nextDay||s.plan.fresh()!=(i==0||nextDay))return "date_boundary";
+        String prompt=s.plan.prompt(question,true);
+        if(nextDay&&!prompt.contains("答["+(i-1)+"]"))return "lost_topic";
+        if(slot!=0&&!question.equals(prompt))return "unexpected_handoff";
+        if(i>=21&&store.page(Long.MAX_VALUE,at).count!=20)return "expired_late";
+        if(!store.save(s,new Talk.Pair(at,question,reply,slot!=2),prompt,s.plan.fresh()))return "save";
+        if(slot==2){
+          Talk.Pair projected=store.lastGlasses(at);
+          if(projected==null||!projected.answer.equals("答["+(i-1)+"]"))return "phone_only";
+        }
+      }
+      TalkStore.Page newest=store.page(Long.MAX_VALUE,at);
+      TalkStore.Page older=store.page(newest.nextId,at);
+      if(newest.count!=21||newest.rows.size()!=15||older.rows.size()!=6||older.nextId!=0)return "page_count";
+      int n=26;
+      for(TalkStore.Page page:new TalkStore.Page[]{newest,older}){
+        for(Talk.Pair p:page.rows)if(!p.question.equals("問["+(n--)+"]"))return "page_order";
+      }
+      // Keep the ninth day's final phone question in the handoff, but never on the
+      // lens at startup. Then verify that an empty thread excludes all rows.
+      store.separate(true,at+1);
+      Talk.Plan carry=store.begin("繼續",at+2).plan;
+      String summary=carry.handoff();
+      if(!carry.manual||!summary.contains("答[26]")||store.lastGlasses(at+2)!=null)return "carry";
+      for(int i=0;i<6;i++)if(summary.contains("答["+i+"]"))return "old_answer";
+      store.separate(false,at+3);
+      TalkStore.Snapshot blank=store.begin("新的",at+4);
+      if(!blank.plan.handoff().isEmpty())return "fresh";
+      // An isolated answer must age out of the summary even when the
+      // most-recent-16 cap cannot be the reason that it disappeared.
+      if(!store.save(blank,new Talk.Pair(at+4,"新的","新回答",true),"新的",true))return "fresh_save";
+      long expires=at+4+Talk.KEEP_MS;
+      Talk.Plan last=store.begin("追問",expires-1).plan;
+      if(last.recent.size()!=1||!last.handoff().contains("新回答"))return "final_millisecond";
+      Talk.Plan empty=store.begin("追問",expires).plan;
+      if(!empty.handoff().isEmpty()||store.page(Long.MAX_VALUE,expires).count!=0)return "expired_handoff";
+      return "window_verified";
+    }finally{store.clear();}
   }
   public Cursor query(Uri u,String[] p,String s,String[] a,String o){throw new SecurityException();}
   public Uri insert(Uri u,ContentValues v){throw new SecurityException();}

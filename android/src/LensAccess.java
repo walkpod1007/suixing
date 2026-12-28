@@ -61,8 +61,9 @@ public final class LensAccess extends AccessibilityService {
     volatile String preview="";
     int window=-1;
     Answer before;
-    long stable,clickAt;
-    boolean opened,clicked,anchored,fieldTouched,launchedApp,newTapped;
+    long stable,clickAt,cardAt,sendReadyAt;
+    boolean opened,clicked,submitted,anchored,fieldTouched,launchedApp,newTapped;
+    boolean visualOnly,sawText;
     long awayAt;String waitReason="not_sent";
     String stage="",finishedText="";long stageAt,tryAgain;
     int pages;boolean picked,naming,titleVerified;
@@ -97,6 +98,7 @@ public final class LensAccess extends AccessibilityService {
   static void abort(String code){Job j=current.get();if(j!=null)end(j,code,"");}
   private static synchronized void end(Job j,String code,String result){
     if(current.get()!=j)return;
+    if(j.visualOnly&&"ok".equals(code))code="visual_only";
     LensAccess s=active;
     if(s!=null)s.main.removeCallbacks(s.inspect);
     j.code=code;j.result=result;j.preview="";completeMs=SystemClock.elapsedRealtime()-j.start;
@@ -122,6 +124,8 @@ public final class LensAccess extends AccessibilityService {
       case "today_missing":return "請在 Pixel 打開今天的隨行對話。我沒有另開新對話。";
       case "title_failed":return "請在 Gemini 查看今天的隨行對話，還沒完成命名。";
       case "changed":return "Gemini 的對話已切換，已停止讀取。";
+      case "before_send":return "送出前對話已切換，這句沒有送出。請在 Pixel 確認輸入框。";
+      case "visual_only":return "Gemini 只回了圖卡，請在 Pixel 查看。";
       case "cancelled":return "這次提問已取消。";
       default:return "請在 Pixel 確認 Gemini 畫面。隨行沒有重送問題。";
     }
@@ -206,7 +210,7 @@ public final class LensAccess extends AccessibilityService {
   }
   private static final class Answer {
     String text="";
-    boolean ready,rich,thinking;
+    boolean ready,rich,thinking,hasText;
     int matches,position=-1,row=-1;
     AccessibilityNodeInfo anchor;
     boolean different;
@@ -239,9 +243,9 @@ public final class LensAccess extends AccessibilityService {
       if(row==null)continue;
       if((ID+"assistant_robin_user_message_container").equals(row.getViewIdResourceName()))break;
       // On Pixel the final actions can be in the next RecyclerView item. Only
-      // trust them after text from this prompt and before the next user's row.
+      // trust them after content from this prompt and before the next user's row.
       if(!(ID+"assistant_robin_content_message_container").equals(row.getViewIdResourceName())){
-        if(body.length()>0&&finished(row)){out.ready=true;break;}
+        if((body.length()>0||out.rich)&&finished(row)){out.ready=true;break;}
         continue;
       }
       AccessibilityNodeInfo message=one(row,"assistant_robin_message_content");
@@ -249,6 +253,7 @@ public final class LensAccess extends AccessibilityService {
       if(!nodes(row,"assistant_robin_lr26_thinking_indicator").isEmpty())out.thinking=true;
       if(!nodes(message,"assistant_eml_card_container").isEmpty())out.rich=true;
       for(AccessibilityNodeInfo text:nodes(message,TEXT)){
+        if(out.rich&&(text.isClickable()||text.isEditable()))continue;
         String part=value(text).trim();
         if(part.isEmpty())continue;
         if(body.length()>0)body.append("\n");
@@ -256,7 +261,8 @@ public final class LensAccess extends AccessibilityService {
       }
       if(finished(row))out.ready=true;
     }
-    if(body.length()>0&&body.length()<=24000)out.text=body.toString();
+    out.hasText=body.length()>0;
+    if(out.hasText&&body.length()<=24000)out.text=body.toString();
     return out;
   }
   private static boolean finished(AccessibilityNodeInfo item){
@@ -348,7 +354,7 @@ public final class LensAccess extends AccessibilityService {
       j.book.named=true;daily="same_day";end(j,"ok",answer);return;
     }
     // Never retitle another conversation or override an existing user draft.
-    if(j.book.sync&&!(continuation(j,root)||hasReceipt(j,root))){
+    if(j.book.sync&&!sameThread(j,root)){
       end(j,j.book.sync?"today_missing":"ok",answer);return;
     }
     AccessibilityNodeInfo edit=editor(root);
@@ -380,7 +386,7 @@ public final class LensAccess extends AccessibilityService {
       if(drawer==null){
         surface="state=waiting_sidebar";
         if(!j.naming&&!j.book.sync&&now-j.stageAt>=420&&valid(root)&&
-            (hasReceipt(j,root)||continuation(j,root))){
+            sameThread(j,root)){
           // The prompt is still in the original thread. No click and no resend.
           j.stage="";daily="same_day";surface="state=verified_after_close";phase="continuing";
         }
@@ -414,7 +420,7 @@ public final class LensAccess extends AccessibilityService {
       }
       if(one(root,"assistant_robin_side_nav_host_drawer_container")!=null){surface="state=closing_sidebar";return;}
       if(nodes(one(root,LIST),ASK).isEmpty()){surface="state=waiting_for_turn list="+(one(root,LIST)!=null);return;}
-      if(!hasReceipt(j,root)&&!continuation(j,root)){surface="state=receipt_mismatch";return;}
+      if(!sameThread(j,root)){surface="state=receipt_mismatch";return;}
       surface="state=verified";
       j.book.named=true;
       restored++;j.stage="";daily="restored";phase="continuing";j.waitReason="today_missing";return;
@@ -445,12 +451,19 @@ public final class LensAccess extends AccessibilityService {
       if(now-j.stageAt>420&&click(j,button(toolbar(root),0,"(?i)開啟側欄|打开侧栏|Open sidebar|Open navigation drawer")))step(j,"confirm_drawer");
     }
   }
-  private boolean continuation(Job j,AccessibilityNodeInfo root){
+  private boolean sameThread(Job j,AccessibilityNodeInfo root){
+    boolean receipt=hasReceipt(j,root);
+    if(j.book!=null&&j.book.receiptOnly)return receipt;
     Talk.Pair last=j.memory.last();
-    if(last==null||j.memory.fresh())return false;
+    if(last==null||j.memory.fresh())return receipt;
     Answer a=following(root,normal(last.question),true);
-    return a.matches>0&&!a.different&&!a.thinking&&(a.ready||inputIdle(root))&&!a.text.isEmpty()&&
-      normal(Talk.prose(a.text,true)).equals(normal(Talk.prose(last.answer,true)));
+    if(a.matches==0||a.different||a.text.isEmpty())return receipt;
+    // A recent short prompt can be identical in two different chats. Compare
+    // a completed plain answer too. Live cards can legitimately change.
+    if(a.thinking)return false;
+    if(a.rich&&receipt)return true;
+    if(!a.ready&&!inputIdle(root))return receipt;
+    return normal(Talk.prose(a.text,true)).equals(normal(Talk.prose(last.answer,true)));
   }
   // On recent Pixels the input can be editable, even with a full answer on
   // screen, while the send button is still the Stop action. Never tap Stop.
@@ -463,6 +476,13 @@ public final class LensAccess extends AccessibilityService {
     AccessibilityNodeInfo edit=editor(root);
     return edit!=null&&edit.isEnabled()&&edit.isEditable()&&edit.isVisibleToUser()&&empty(edit)&&
       nodes(root,SEND).isEmpty()&&!generating(root);
+  }
+  private boolean sendSurface(Job j,AccessibilityNodeInfo root){
+    if(!nodes(root,"assistant_robin_side_nav_host_drawer_container").isEmpty())return false;
+    return j.opened?nodes(one(root,LIST),ASK).isEmpty():sameThread(j,root);
+  }
+  private static AccessibilityNodeInfo sendButton(AccessibilityNodeInfo root){
+    return button(one(root,SEND),0,"(?i)傳送|傳送訊息|傳送提示|送出|发送|Send( message| prompt)?");
   }
   private void openGemini(Job j){
     if(current.get()!=j||j.launchedApp)return;
@@ -480,10 +500,9 @@ public final class LensAccess extends AccessibilityService {
     if(!empty(edit)){end(j,"draft","");return;}
     boolean blank=(one(root,"assistant_robin_zero_state_content_sheet")!=null||
                     one(root,"assistant_robin_zero_state_input_frame_layout")!=null)&&nodes(one(root,LIST),ASK).isEmpty();
-    boolean same=!blank&&!j.newTapped&&continuation(j,root);
+    boolean same=!blank&&!j.newTapped&&sameThread(j,root);
     if(j.book!=null){
       if(j.book.resume){
-        same=!blank&&(same||hasReceipt(j,root));
         // A verified, foreground thread may not have acquired a name yet
         // (e.g. the first reply was interrupted). Repair that thread in place.
         if(!same||j.book.sync&&j.book.named&&!j.picked){
@@ -542,7 +561,8 @@ public final class LensAccess extends AccessibilityService {
     }
     if(!valid(root)){
       surface="state="+(root==null?"waiting_window":isHost?"waiting_chat visible="+nodes(root,"assistant_robin_conversation_container").size():"waiting_google");
-      j.preview="";
+      j.preview="";j.cardAt=0;
+      if(j.fieldTouched&&!j.clicked){end(j,"before_send","");return;}
       if(!j.launchedApp&&!j.fieldTouched&&!j.newTapped){openGemini(j);return;}
       boolean google=root!=null&&root.getPackageName()!=null&&HOST.contentEquals(root.getPackageName());
       if(google&&j.clicked){
@@ -551,7 +571,7 @@ public final class LensAccess extends AccessibilityService {
       }
       if(j.fieldTouched||j.newTapped){
         if(j.awayAt==0)j.awayAt=now;
-        if(root!=null&&!google||now-j.awayAt>1800)end(j,"left","");
+        if(root!=null&&!google||now-j.awayAt>1800)end(j,j.clicked?"left":"before_send","");
       }else if(age>9500)end(j,"open_failed","");
       return;
     }
@@ -563,29 +583,44 @@ public final class LensAccess extends AccessibilityService {
       if(age>16000){end(j,j.waitReason,"");return;}
       if(generating(root)){j.waitReason="generating";phase="waiting_for_input";return;}
       if(edit==null&&j.book!=null&&j.book.sync&&j.book.named&&j.book.resume&&
-          (hasReceipt(j,root)||continuation(j,root))){
+          sameThread(j,root)){
         // A read-only recovery requires a verified receipt, not a writable editor.
         surface="state=read_only_verified";completed(j,root,"");return;
       }
       compose(j,root,edit);return;
     }
-    if(j.window!=-1&&root.getWindowId()!=j.window){end(j,"changed","");return;}
+    if(j.window!=-1&&root.getWindowId()!=j.window){end(j,j.clicked?"changed":"before_send","");return;}
     if(!j.clicked){
       if(age>17500){end(j,"not_sent","");return;}
-      if(edit==null||!edit.isEditable()||!edit.isEnabled()||edit.isPassword()||!edit.isVisibleToUser())return;
+      // Android can expose the outgoing activity and its enabled Send button
+      // for a few frames after the user switches apps. Require consecutive
+      // observations of the same editable draft and conversation before tapping.
+      long since=j.sendReadyAt;
+      j.sendReadyAt=0;
+      if(!usable(edit))return;
       if(!value(edit).equals(j.sent)){
-        if(!empty(edit)&&age>2500)end(j,"draft","");
+        if(since!=0||!empty(edit)&&age>2500)end(j,"draft","");
         return;
       }
-      // A fresh prompt must never be sent inside a different conversation.
-      if(j.opened&&!nodes(one(root,LIST),ASK).isEmpty())return;
-      AccessibilityNodeInfo send=button(one(root,SEND),0,"(?i)傳送|傳送訊息|傳送提示|送出|发送|Send( message| prompt)?");
-      if(send==null)return;
-      j.window=root.getWindowId();j.before=following(root,normal(j.sent),false);
-      if(current.get()!=j||!unlocked(this)||!edit.refresh()||!value(edit).equals(j.sent))return;
-      j.clicked=true;j.clickAt=now;phase="sending";
-      if(!send.performAction(AccessibilityNodeInfo.ACTION_CLICK)){end(j,"not_sent","");return;}
-      submitted++;return;
+      // Re-check the conversation, not just the activity. A drawer selection
+      // can reuse the same window and keep the text already in the composer.
+      if(generating(root))return;
+      if(!sendSurface(j,root)){end(j,"before_send","");return;}
+      if(sendButton(root)==null)return;
+      if(since==0||now-since<320){
+        j.sendReadyAt=since==0?SystemClock.elapsedRealtime():since;
+        return;
+      }
+      AccessibilityNodeInfo activeRoot=getRootInActiveWindow();
+      if(!valid(activeRoot)||activeRoot.getWindowId()!=j.window||!sendSurface(j,activeRoot)){
+        end(j,"before_send","");return;
+      }
+      j.before=following(activeRoot,normal(j.sent),false);
+      AccessibilityNodeInfo send=sendButton(activeRoot),draft=editor(activeRoot);
+      if(send==null||generating(activeRoot)||!usable(draft)||!draft.refresh()||!usable(draft)||!value(draft).equals(j.sent))return;
+      j.clicked=true;j.clickAt=SystemClock.elapsedRealtime();phase="sending";
+      if(!click(j,send)){end(j,"not_sent","");return;}
+      j.submitted=true;submitted++;return;
     }
     if(edit!=null&&!empty(edit)&&!value(edit).equals(j.sent)){end(j,"changed","");return;}
     Answer a=following(root,normal(j.sent),false);
@@ -604,12 +639,21 @@ public final class LensAccess extends AccessibilityService {
       j.before=null;j.anchored=true;phase="reading";
     }
     if(a.different){end(j,"changed","");return;}
+    // The verified reply may contain only a graphic. Require the final action
+    // row and a quiet composer. Never mine arbitrary card labels or buttons.
+    // A normal answer can arrive much later while the Stop icon is present.
+    if(a.matches>0&&a.rich&&a.ready&&!a.thinking&&!a.hasText&&!j.sawText&&inputIdle(root)){
+      if(j.cardAt==0)j.cardAt=now;
+      if(now-j.cardAt>=4000){
+        j.visualOnly=true;completed(j,root,"");return;
+      }
+    }else j.cardAt=0;
     if(a.matches==0||a.thinking||a.text.isEmpty()){
       j.preview="";j.candidate="";j.stable=0;
       phase=a.thinking?"thinking":a.rich?"card":"reading";
       return;
     }
-    phase=a.rich?"rich_text":"reading";
+    j.sawText=true;phase=a.rich?"rich_text":"reading";
     if(textMs==0)textMs=now-j.start;
     j.preview=a.text;
     if(!a.text.equals(j.candidate)){j.candidate=a.text;j.stable=now;return;}

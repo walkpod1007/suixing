@@ -55,11 +55,11 @@ Assert-FieldTest ((Invoke-Fragment '如果我明天' 2) -match 'keep_listening')
 Assert-FieldTest ((Invoke-Fragment '取消' 3) -match '沒有送出') 'native cancellation'
 Assert-FieldTest ((Invoke-Fragment '請幫我' 4) -match 'keep_listening') 'second draft'
 Assert-FieldTest ((Invoke-Fragment '開始錄音' 5) -match '指令請單獨') 'native incomplete cannot trigger microphone'
-Assert-FieldTest ((Invoke-Fragment '先聽我說' 6) -match '說完了') 'manual opener'
+Assert-FieldTest ((Invoke-Fragment 'Hello RayNeo，先聽我說' 6) -match '說完了') 'manual opener with the wake phrase'
 Assert-FieldTest ((Invoke-Fragment '日本' 7) -match 'keep_listening') 'manual first part'
 Assert-FieldTest ((Invoke-Fragment '有下雪嗎？' 8) -match 'keep_listening') 'manual second part'
 Assert-FieldTest ((Read-FieldGemini) -match 'submitted=2 returned=2 continued=1 saved=2') 'no drafts in Gemini'
-$final=Invoke-Fragment '說完了' 9
+$final=Invoke-Fragment 'Hello RayNeo，說完了' 9
 Assert-FieldTest ($final -match '日本有下雪嗎' -and $final -notmatch 'keep_listening|尚未錄音') 'manual sends combined text once'
 Assert-FieldTest ((Read-FieldGemini) -match 'submitted=3 returned=3 continued=2 saved=3') 'exactly one additional model answer'
 Assert-FieldTest ((Read-FragmentStatus) -match 'Field phrases pending=false held=6 joined=1 expired=0 cancelled=2') 'cancellation and commit diagnostics'

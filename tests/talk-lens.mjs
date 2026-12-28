@@ -292,6 +292,65 @@ if(field){
   assert.equal(q.calls.filter(c=>c.kind==='senddraft').length,1);
   q.api.ev_close();
 }
+// Run the real field state machine at its 200 ms timer resolution. The
+// dictation service can signal readiness late, and its final phrase may
+// arrive after the grace period even though live words arrived in time.
+if(field){
+  const tick=200, readyLimit=1400;
+  let joined=0, afterDeadline=0, lateFinal=0, quiet=0;
+  const begin=readyMs=>{
+    const f=newChain(), key=speak(f,1,'如果我明天');
+    f.advance(readyMs);
+    f.reply({st:'rec',tx:''},0);
+    return {f,key};
+  };
+  const sentOnce=(f,key,pieces)=>{
+    const sends=f.calls.filter(c=>c.kind==='senddraft');
+    assert.equal(sends.length,1,'send the complete question once');
+    assert.equal(+sends[0].arg,pieces*100000+key);
+    f.api.ev_close();
+  };
+  for(let readyMs=0;readyMs<=readyLimit;readyMs+=tick){
+    for(let pause=0;pause<pauseMs;pause+=tick){
+      for(const asr of [400,2600]){
+        const {f,key}=begin(readyMs);
+        f.advance(pause);
+        assert.equal(f.last.kind,'voice','premature cutoff before speaking at '+pause+' ms');
+        f.reply({st:'rec',tx:'去京都'},0);
+        f.advance(asr);
+        assert.equal(f.last.kind,'voice','cut off while waiting for a transcript');
+        const text='如果我明天去京都要帶傘嗎？';
+        f.reply(frame('part',key,2,2,3,text));
+        assert.equal(f.model.line0.text,text);
+        // A fast result can precede the next available request slot.
+        for(let i=0;i<6&&+f.last.arg!==200000+key;i++)f.advance(tick);
+        assert.equal(f.last.kind,'voice');
+        assert.equal(+f.last.arg,200000+key);
+        f.advance(pauseMs-tick);
+        assert(!f.calls.some(c=>c.kind==='senddraft'));
+        f.advance(800);
+        sentOnce(f,key,2);
+        joined++;
+        if(pause+asr>=pauseMs)afterDeadline++;
+      }
+    }
+    // A final chunk already in flight wins over the microphone stop event.
+    const {f,key}=begin(readyMs);
+    const pending=f.last.id;
+    f.advance(pauseMs);
+    assert.equal(f.last.kind,'cancelmic');
+    f.reply(frame('part',key,2,2,3,'如果我明天去京都要帶傘嗎？'),pending);
+    assert.equal(f.last.kind,'voice');
+    f.advance(pauseMs+800);
+    sentOnce(f,key,2);
+    lateFinal++;
+    const silent=begin(readyMs);
+    silent.f.advance(pauseMs+600);
+    sentOnce(silent.f,silent.key,1);
+    quiet++;
+  }
+  console.log('Field timing: '+joined+' joined, '+afterDeadline+' at or after the deadline, '+lateFinal+' late finals, '+quiet+' silent stops.');
+}
 console.log('Pause guard passed for late speech, cancellation, timeout, early send, a busy mic, and combined replies.');
 assert.equal(app.requests[7].path,'hud/{arg}');
 assert(app.requests[8].voice&&app.requests[8].path==='pad');

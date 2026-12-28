@@ -12,6 +12,7 @@ final class DayBook {
   final int part;
   final boolean resume;
   final boolean known;
+  final boolean receiptOnly;
   final boolean sync;
   boolean named;
   DayBook(Context c,Talk.Plan plan,boolean sync){this(c,plan,sync,false);}
@@ -29,6 +30,7 @@ final class DayBook {
     title=Talk.title(day,part)+(diagnostic?" · 測試":"");
     known=resume&&today&&title.equals(p.getString("title",""));
     previous=known?p.getString("last",""):"";
+    receiptOnly=known&&p.getBoolean("receiptOnly",false);
     named=known&&p.getBoolean("named",false);
   }
   static String fingerprint(String s){
@@ -47,8 +49,14 @@ final class DayBook {
     return expected.equals(p.getString("title",""))?expected:"";
   }
   void remember(Context c,String sent){
+    remember(c,sent,false);
+  }
+  // A submit may be accepted just before the foreground window disappears.
+  // Preserve only the existing single prompt fingerprint, never a retry queue.
+  void remember(Context c,String sent,boolean requireReceipt){
     c.getSharedPreferences(scope,Context.MODE_PRIVATE).edit().clear().putString("day",day)
       .putString("title",title).putInt("part",part).putBoolean("named",named)
+      .putBoolean("receiptOnly",requireReceipt||sent.isEmpty()&&receiptOnly)
       .putString("last",sent.isEmpty()?previous:fingerprint(sent)).commit();
   }
   static void separate(Context c){
