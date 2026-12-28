@@ -10,12 +10,13 @@ import java.text.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Local silent replays. External storage is touched only via a user-selected document. */
+/** Green recordings have a Movies copy. Original black replays stay private until exported. */
 public final class FilmActivity extends FieldPage {
   private static final int SAVE=732;
   private final ExecutorService io=Executors.newSingleThreadExecutor();
   private LinearLayout list;
-  private TextView state,help,record,demo,amount;
+  private TextView state,help,record,demo,amount,green,black;
+  private boolean chroma=true;
   private LensCanvas preview;
   private VideoView player;
   private File pending,showing;
@@ -30,9 +31,14 @@ public final class FilmActivity extends FieldPage {
   @Override protected void onCreate(Bundle b){
     super.onCreate(b);title("鏡片錄影");
     if(b!=null){
+      chroma=b.getBoolean("green",true);
       String id=b.getString("pending","");
       for(File file:LensFilm.history(this))if(file.getName().equals(id))pending=file;
     }
+    if(LensFilm.active())chroma=LensFilm.green();
+    LinearLayout style=row(page,5);
+    green=weight(style,button("剪輯綠幕",BUTTON,GREEN,()->style(true)),1,0);
+    black=weight(style,button("黑底綠字",BUTTON,GREEN,()->style(false)),1,8);
     LinearLayout head=card(page,10);
     state=line(head,"準備錄影",23,WHITE,true,0);
     amount=line(head,"",14,GREEN,true,6);
@@ -40,27 +46,20 @@ public final class FilmActivity extends FieldPage {
     help=line(head,"",14,DIM,false,12);
     record=action(page,"開始鏡片錄影",GREEN,BASE,this::record);
     demo=action(page,"製作 10 秒示範影片",BUTTON,GREEN,()->{
-      if(!exporting&&!LensFilm.active()&&!LensFilm.busy){LensFilm.example(this);update();}
+      if(!exporting&&!LensFilm.active()&&!LensFilm.busy){LensFilm.example(this,chroma);update();}
     });
     line(page,"影片依照隨行送往鏡片的文字和時間重建，不含眼前實景、聲音或其他 App。鏡片實際字形、表冠提示和接收時間可能不同。",14,DIM,false,15);
     line(page,"我的影片",18,WHITE,true,21);
     list=add(page,column(),5,0);
-    line(page,"無聲 MP4 留在隨行的私人空間，直到你刪除。匯出的副本由你管理。",14,DIM,false,12);
+    line(page,MovieAlbum.supported()?"綠幕錄影自動另存相簿。示範與黑底影片只留在隨行，除非另行儲存。刪除此處的影片不會移除相簿副本。":"影片保存在隨行。請按「匯出」選擇手機的影片資料夾。",14,DIM,false,12);
   }
-  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(pending!=null)b.putString("pending",pending.getName());}
+  private void style(boolean key){if(!LensFilm.active()&&!LensFilm.busy&&!exporting){chroma=key;previous="";update();}}
+  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putBoolean("green",chroma);if(pending!=null)b.putString("pending",pending.getName());}
   private void record(){
     if(exporting||LensFilm.busy)return;
     if(LensFilm.active()){LensFilm.stop();update();return;}
     if(!LinkService.running()){explain("請先到「隨行 → 眼鏡」啟動眼鏡連線。");return;}
-    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("開始鏡片錄影？")
-        .setMessage("收到的問答、翻譯和逐字稿等可能包含私人資訊。請先取得同意。開始後重開對話、翻看舊回答也會入鏡。第一個畫面才開始計時。錄影最多 20 分鐘或 3,600 次更新，鎖定會停止並儲存。")
-        .setNegativeButton("取消",null).setPositiveButton("開始錄影",(d,w)->{
-          handler.postDelayed(()->{
-            if(!visible)return;
-            String why=LensFilm.start(this);if(!why.isEmpty())explain(why);update();
-          },240);
-        }).create();
-    dialog.show();
+    HomeRecorder.ask(this,chroma,false,this::update);
   }
   private void update(){
     boolean live=LensFilm.active(),busy=LensFilm.busy;
@@ -70,13 +69,20 @@ public final class FilmActivity extends FieldPage {
       (live?LensFilm.elapsed()/1000+"/"+LensFilm.size():busy?LensFilm.progress:LensFilm.status);
     if(previous.equals(display)&&current==previousShot)return;
     previous=display;previousShot=current;
+    if(live)chroma=LensFilm.green();
+    for(TextView item:new TextView[]{green,black}){
+      boolean selected=chroma==(item==green);
+      item.setSelected(selected);item.setEnabled(!live&&!busy&&!exporting);
+      item.setTextColor(selected?BASE:GREEN);item.setBackground(shape(selected?GREEN:BUTTON,14));
+    }
+    preview.greenScreen(chroma);
     state.setText(live?"●  錄影中    "+Notebook.clock(LensFilm.elapsed()):busy?"製作影片   "+LensFilm.progress+"%":exporting?"正在匯出…":"鏡片重播");
     state.setTextColor(live?DANGER:WHITE);
     preview.set(current);
-    amount.setText(live?LensFilm.size()+" 次更新    ·    無聲":(LinkService.live()?"眼鏡已連線":"等待眼鏡連線")+"    ·    MP4");
+    amount.setText(live?LensFilm.size()+" 次更新    ·    無聲":chroma?"白字綠幕   ·   30 fps   ·   MP4":"黑底綠字   ·   私人重播   ·   MP4");
     String hint=live?"在眼鏡開啟「隨行」。鎖定或滿 20 分鐘會自動停止。":
       busy?"請稍候，完成後可在下方預覽及匯出。":
-        LensFilm.status.isEmpty()?"開始後再從眼鏡提問或翻譯，這裡會同步顯示隨行送出的文字。":LensFilm.status;
+        LensFilm.status.isEmpty()?(chroma?"剪輯時用色度鍵取樣綠色。白字和箭頭會留下。":"開始後再從眼鏡提問或翻譯。"):LensFilm.status;
     help.setText(hint);
     record.setText(live?"停止並儲存影片":"開始鏡片錄影");record.setTextColor(live?DANGER:BASE);
     record.setBackground(shape(live?0xff502523:GREEN,14));
@@ -91,14 +97,55 @@ public final class FilmActivity extends FieldPage {
     SimpleDateFormat date=new SimpleDateFormat("M/d  HH:mm:ss",Locale.TAIWAN);
     for(File file:all){
       LinearLayout box=card(list,10);
-      String label=(file.getName().startsWith("sample_")?"示範":"鏡片重播")+"　"+date.format(new Date(file.lastModified()));
+      String label=(file.getName().startsWith("sample_")?"示範 · ":"")+(LensFilm.green(file)?"綠幕 30 fps":"黑底綠字")+"　"+date.format(new Date(file.lastModified()));
       line(box,label,16,WHITE,true,0);
       line(box,String.format(Locale.ROOT,"MP4   ·   1088 × 448   ·   %.2f MB",file.length()/1000000d),13,DIM,false,4);
       LinearLayout controls=row(box,11);
       weight(controls,button("預覽",BUTTON,GREEN,()->play(file,label)),1,0);
       weight(controls,button("匯出",BUTTON,GREEN,()->save(file)),1,7);
       weight(controls,button("刪除",0xff332220,DANGER,()->erase(file)),1,7);
+      if(MovieAlbum.supported()){
+        LinearLayout album=row(box,7);
+        Uri uri=MovieAlbum.receipt(this,file);
+        if(uri==null)weight(album,button("存到手機相簿",BUTTON,GREEN,()->publish(file)),1,0);
+        else{
+          weight(album,button("開啟相簿影片",BUTTON,GREEN,()->openCopy(file,uri,false)),1,0);
+          weight(album,button("分享影片",BUTTON,GREEN,()->openCopy(file,uri,true)),1,7);
+        }
+      }
     }
+  }
+  private void publish(File file){
+    if(exporting||pending!=null||!LensAccess.unlocked(this))return;
+    exporting=true;update();
+    io.execute(()->{
+      Uri uri=MovieAlbum.publish(getApplicationContext(),file);
+      runOnUiThread(()->{exporting=false;if(isDestroyed())return;
+        explain(uri==null?"相簿寫入失敗，請改用「匯出」":"已存到相簿的 "+MovieAlbum.PATH);library();update();});
+    });
+  }
+  private void openCopy(File file,Uri uri,boolean share){
+    if(exporting||pending!=null||!LensAccess.unlocked(this))return;
+    exporting=true;
+    io.execute(()->{
+      boolean found=MovieAlbum.matches(this,uri,file);
+      if(!found)MovieAlbum.forget(this,file);
+      runOnUiThread(()->{
+        exporting=false;
+        if(isDestroyed()||isFinishing()||!visible||!LensAccess.unlocked(this))return;
+        if(found)external(uri,share);
+        else{library();explain("找不到相簿副本，可按「存到手機相簿」重新儲存。");}
+      });
+    });
+  }
+  private void external(Uri uri,boolean share){
+    if(!LensAccess.unlocked(this))return;
+    Intent view=share?new Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM,uri):
+      new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"video/mp4");
+    view.setClipData(ClipData.newRawUri("隨行影片",uri));
+    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    try{startActivity(share?Intent.createChooser(view,"分享這支影片"):view);}
+    catch(ActivityNotFoundException|SecurityException e){explain("無法開啟相簿影片，請先在隨行預覽或匯出。");}
   }
   private void halt(){
     if(player!=null){player.stopPlayback();player=null;}showing=null;
@@ -142,12 +189,7 @@ public final class FilmActivity extends FieldPage {
     exporting=true;
     io.execute(()->{
       boolean success=false;
-      try(InputStream in=new BufferedInputStream(new FileInputStream(source));OutputStream out=getContentResolver().openOutputStream(target,"w")){
-        if(out==null)throw new IOException();
-        byte[] bytes=new byte[65536];int n;long count=0;
-        while((n=in.read(bytes))!=-1){out.write(bytes,0,n);count+=n;}out.flush();
-        success=count==source.length();
-      }catch(Exception ignored){success=false;}
+      try{MovieAlbum.copy(this,source,target);success=true;}catch(Exception ignored){success=false;}
       final boolean saved=success;
       runOnUiThread(()->{exporting=false;if(!isDestroyed()){explain(saved?"已匯出 MP4":"匯出未完成，隨行內的影片仍保留。");update();}});
     });

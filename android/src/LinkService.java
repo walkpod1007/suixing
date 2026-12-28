@@ -144,6 +144,9 @@ public final class LinkService extends Service implements AgentServer.Handler {
   static void filmChanged(){
     main.post(()->{LinkService service=active;if(service!=null)service.refresh();});
   }
+  public void movieText(String text,boolean question,boolean append){
+    if(LensFilm.active())LensFilm.spoken(this,text,question,append);
+  }
   public void lensWritten(String page){
     if(LensFilm.active())LensFilm.sent(this,page);
     if(!readerUnlocked()){latestFrame=null;return;}
@@ -163,7 +166,8 @@ public final class LinkService extends Service implements AgentServer.Handler {
       PendingIntent end=PendingIntent.getService(this,ID+1,new Intent(this,LinkService.class).setAction(LensFilm.STOP_ACTION),PendingIntent.FLAG_IMMUTABLE);
       PendingIntent clip=PendingIntent.getActivity(this,ID+1,new Intent(this,FilmActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
       return new Notification.Builder(this,CHANNEL).setOngoing(true).setSmallIcon(R.drawable.glasses)
-        .setContentTitle("隨行  ·  鏡片錄影中").setContentText("只重播隨行顯示內容，沒有聲音。鎖定時停止。")
+        .setContentTitle(LensFilm.green()?"隨行  ·  綠幕錄影中":"隨行  ·  鏡片錄影中")
+        .setContentText(LensFilm.green()&&MovieAlbum.supported()?"無聲，鎖定停止並儲存到相簿。":"只重播隨行顯示內容，沒有聲音。鎖定時停止。")
         .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true).setContentIntent(clip)
         .addAction(new Notification.Action.Builder(null,"停止並儲存",end).build()).build();
     }

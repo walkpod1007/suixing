@@ -15,9 +15,11 @@ final class LensFilm {
   private static final ExecutorService encoder=Executors.newSingleThreadExecutor(r->new Thread(r,"lens-export"));
   private static final class Session{
     final Context c;
+    final boolean key;
+    final StringBuilder stream=new StringBuilder();
     final long start=SystemClock.elapsedRealtime();
     final LensShot.Track rail=new LensShot.Track();
-    Session(Context c){this.c=c.getApplicationContext();}
+    Session(Context c,boolean key){this.c=c.getApplicationContext();this.key=key;}
   }
   private static volatile Session session;
   static volatile String status="";
@@ -25,12 +27,14 @@ final class LensFilm {
   static volatile int progress,revision;
   private static File folder(Context c){return new File(c.getNoBackupFilesDir(),"lens-replays");}
   static List<File> history(Context c){
-    File[] files=folder(c).listFiles((dir,n)->n.matches("(sample|lens)_[0-9]{13}_[a-f0-9]{8}\\.mp4"));
+    File[] files=folder(c).listFiles((dir,n)->n.matches("(sample|lens|green|sample_green)_[0-9]{13}_[a-f0-9]{8}\\.mp4"));
     ArrayList<File> all=new ArrayList<>();
     if(files!=null)for(File f:files)if(f.isFile()&&f.length()>0)all.add(f);
     Collections.sort(all,(a,b)->Long.compare(b.lastModified(),a.lastModified()));return all;
   }
   static boolean active(){return session!=null;}
+  static boolean green(){Session s=session;return s!=null&&s.key;}
+  static boolean green(File f){return f.getName().contains("green_");}
   static long elapsed(){Session s=session;return s==null?0:SystemClock.elapsedRealtime()-s.start;}
   static synchronized int size(){return session==null?0:session.rail.frames.size();}
   static synchronized LensShot last(){return session==null?null:session.rail.last();}
@@ -39,18 +43,18 @@ final class LensFilm {
   }
   static boolean remove(Context c,File item){
     if(item==null||!LensAccess.unlocked(c)||!history(c).contains(item))return false;
-    boolean ok=item.delete();if(ok)revision++;return ok;
+    boolean ok=item.delete();if(ok){MovieAlbum.forget(c,item);revision++;}return ok;
   }
-  static synchronized String start(FilmActivity a){
+  static synchronized String start(Activity a,boolean key){
     if(session!=null||busy)return "請等上一段完成";
-    if(!a.visible||!a.hasWindowFocus()||!LensAccess.unlocked(a))return "請先解鎖回到錄影頁";
+    if(a.isFinishing()||a.isDestroyed()||!a.hasWindowFocus()||!LensAccess.unlocked(a))return "請回到隨行再開始錄影";
     if(!LinkService.running())return "請先在隨行啟動眼鏡連線";
     NotificationManager manager=a.getSystemService(NotificationManager.class);
     NotificationChannel ch=manager.getNotificationChannel(LinkService.CHANNEL);
     if(!manager.areNotificationsEnabled()||ch==null||ch.getImportance()==NotificationManager.IMPORTANCE_NONE)
       return "請開啟隨行的眼鏡連線通知，方便在背景停止錄影";
     if(a.getFilesDir().getUsableSpace()<120000000L)return "手機空間不足";
-    session=new Session(a);
+    session=new Session(a,key);
     status="";revision++;LinkService.filmChanged();main.removeCallbacks(check);main.postDelayed(check,400);
     return "";
   }
@@ -64,6 +68,21 @@ final class LensFilm {
       if(s.rail.frames.size()>=LensShot.Track.MAX)stop();
     }catch(Exception ignored){} // Invalid display data must not interfere with the wearable.
   }
+  // The native Spare window has no five-row ticket. Reconstruct only the text
+  // actually written there, with the newest five lines of a streamed answer.
+  static synchronized void spoken(Context c,String part,boolean question,boolean append){
+    Session s=session;
+    if(s==null||part==null||part.isEmpty())return;
+    if(!LensAccess.unlocked(c)||elapsed()>=LensShot.Track.LIMIT){stop();return;}
+    if(!append)s.stream.setLength(0);
+    s.stream.append(part);
+    if(s.stream.length()>900)s.stream.delete(0,s.stream.length()-700);
+    List<String> lines=LensReader.wrap(s.stream.toString(),true);
+    if(lines.isEmpty())return;
+    String[] rows=lines.subList(Math.max(0,lines.size()-5),lines.size()).toArray(new String[0]);
+    if(s.rail.add(new LensShot(elapsed(),question?'w':'d',question?1:2,question?1:2,2,rows)))revision++;
+    if(s.rail.frames.size()>=LensShot.Track.MAX)stop();
+  }
   private static final Runnable check=new Runnable(){
     public void run(){
       Session s=session;if(s==null)return;
@@ -75,20 +94,21 @@ final class LensFilm {
     Session s=session;if(s==null)return;
     session=null;revision++;main.removeCallbacks(check);LinkService.filmChanged();
     if(s.rail.frames.isEmpty()){
-      status="沒有收到隨行畫面，未產生影片。";return;
+      status="未收到畫面。請在錄影後用眼鏡開啟「隨行」並提問。";return;
     }
-    submit(s.c,s.rail,SystemClock.elapsedRealtime()-s.start,false);
+    submit(s.c,s.rail,SystemClock.elapsedRealtime()-s.start,false,s.key);
   }
-  static synchronized void example(FilmActivity a){
+  static synchronized void example(FilmActivity a,boolean key){
     if(busy||active()||!a.visible||!LensAccess.unlocked(a))return;
     LensShot.Track rail=new LensShot.Track();
     rail.add(new LensShot(0,'w',1,1,2,"用一句話介紹札幌。"));
     rail.add(new LensShot(1700,'d',2,2,2,"札幌是北海道的行政中心，","冬天可以欣賞雪景。"));
     rail.add(new LensShot(4400,'b',1,6,1,"東京駅はどこですか？","東京車站在哪裡？","","","● 請說　·　單擊結束"));
     rail.add(new LensShot(7200,'b',2,6,2,"What time is the next train?","下一班火車幾點出發？","","","● 請說　·　單擊結束"));
-    submit(a.getApplicationContext(),rail,10000L,true);
+    rail.add(new LensShot(8650,'n',3,4,1,"示範  ·  步行","右轉","120 公尺","示範路","單擊看進度  ·  雙擊提問"));
+    submit(a.getApplicationContext(),rail,10000L,true,key);
   }
-  private static void submit(Context c,LensShot.Track rail,long end,boolean sample){
+  private static void submit(Context c,LensShot.Track rail,long end,boolean sample,boolean key){
     busy=true;status="正在製作影片";progress=0;revision++;
     encoder.execute(()->{
       File tmp=null;
@@ -97,17 +117,22 @@ final class LensFilm {
         File[] old=root.listFiles((dir,file)->file.matches("movie[0-9]+\\.partial"));
         if(old!=null)for(File stale:old)if(stale.isFile())stale.delete();
         tmp=File.createTempFile("movie",".partial",root);
-        LensMovie.write(tmp,rail.frames,end,v->progress=v);
+        LensMovie.write(tmp,rail.frames,end,key,v->progress=v);
         if(tmp.length()<700)throw new IOException("empty");
-        File out=new File(root,(sample?"sample_":"lens_")+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().substring(0,8)+".mp4");
+        String prefix=sample?(key?"sample_green_":"sample_"):key?"green_":"lens_";
+        File out=new File(root,prefix+System.currentTimeMillis()+"_"+UUID.randomUUID().toString().substring(0,8)+".mp4");
         if(!tmp.renameTo(out))throw new IOException("move");
         tmp=null;progress=100;
-        status=sample?"示範影片已完成":"已儲存 "+rail.frames.size()+" 次畫面更新";
+        if(sample)status="示範影片已完成，請在下方預覽。";
+        else if(!key)status="已儲存在我的影片。";
+        else if(!MovieAlbum.supported())status="已儲存在我的影片，請按「匯出」存到手機。";
+        else status=MovieAlbum.publish(c,out)!=null?"已存到手機相簿  ·  "+MovieAlbum.PATH:
+          "相簿寫入失敗。影片已保留，可在「我的影片」重試。";
       }catch(Exception|LinkageError ex){
         status="無法製作影片，請檢查手機空間及 H.264 支援。";
       }finally{
         if(tmp!=null&&tmp.isFile())tmp.delete();
-        rail.frames.clear();busy=false;revision++;LinkService.filmChanged();
+        rail.frames.clear();busy=false;revision++;LinkService.filmChanged();LinkService.refreshUI();
       }
     });
   }

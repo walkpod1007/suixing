@@ -84,6 +84,10 @@ $Screens = Join-Path $Mock 'screens'
 & ./tests/emulator/run.ps1 -Adb $Adb -Serial $Serial -Jdk $Jdk -BuildTools $BuildTools -PlatformJar $Platform -Ndk $env:ANDROID_NDK_HOME -Python $Python -TempRoot $Mock -Screens $Screens
 ```
 
+### 核對綠幕與相簿
+
+在上面的模擬器指令加上 `-GreenOnly`，並給一個全新的 `-Screens` 資料夾。測試會在模擬器按首頁的錄影鍵、送出虛構原生問答和鏡片頁、停止、比對系統媒體庫副本、製作兩種示範、再測一次空錄影。可在裝有 PyAV 與 NumPy 的測試環境執行 `python tests/emulator/check-green.py $Screens`，檢查每一格的時間、背景與檔案內容。這些測試不會操作真實手機或讀取個人相簿。
+
 ### 核對連續追問與換日
 
 完整模擬器測試會先用虛構的前一天對話驗證交接。另可在同一個專用 AVD 跑長時間測試。下例做 30 輪，若要驗證真正跨過裝置本地午夜的行為，可依當時的裝置時間加長輪數。每次要用新的輸出目錄。所有回覆都來自測試用的 Android 畫面，無需登入 Google，也不會開啟真實麥克風。

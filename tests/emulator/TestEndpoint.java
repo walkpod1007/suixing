@@ -29,10 +29,19 @@ public final class TestEndpoint extends ContentProvider {
       LensFilm.stop();
       b.putString("value","saving");return b;
     }
+    if(method.equals("movie_receipt")){
+      if(!("com.dog3c."+"fielddemo").equals(getContext().getPackageName()))throw new SecurityException();
+      java.io.File f=LensFilm.history(getContext()).get(0);
+      android.net.Uri saved=MovieAlbum.receipt(getContext(),f);
+      b.putString("value",saved!=null&&MovieAlbum.matches(getContext(),saved,f)
+        &&saved.equals(MovieAlbum.publish(getContext(),f))?"same":"changed");
+      return b;
+    }
     if(method.equals("movie_reset")||method.equals("movie_status")){
       if(method.equals("movie_reset")){
         if(!("com.dog3c."+"fielddemo").equals(getContext().getPackageName()))throw new SecurityException();
-        for(java.io.File f:LensFilm.history(getContext()))f.delete();
+        for(java.io.File f:LensFilm.history(getContext()))LensFilm.remove(getContext(),f);
+        Assistant.prefs(getContext()).edit().remove("movie.green.albumNotice.v1").commit();
       }
       b.putString("value",LensFilm.busy?"busy":LensFilm.active()?"record_"+LensFilm.size():"idle_"+LensFilm.history(getContext()).size());return b;
     }

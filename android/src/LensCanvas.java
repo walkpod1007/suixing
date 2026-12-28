@@ -7,6 +7,8 @@ import android.view.View;
 final class LensCanvas extends View {
   LensShot frame;
   private boolean home;
+  private boolean chroma;
+  void greenScreen(boolean enabled){if(chroma!=enabled){chroma=enabled;invalidate();}}
   private android.graphics.drawable.Drawable glasses;
   void standby(){
     if(glasses==null)glasses=getContext().getDrawable(R.drawable.glasses).mutate();
@@ -19,7 +21,7 @@ final class LensCanvas extends View {
     int w=MeasureSpec.getSize(width);setMeasuredDimension(w,Math.round(w*220f/540f));
   }
   @Override protected void onDraw(Canvas c){
-    if(!home){drawShot(c,paint,frame,getWidth(),getHeight());return;}
+    if(!home){drawShot(c,paint,frame,getWidth(),getHeight(),chroma);return;}
     c.drawColor(Color.BLACK);
     int save=c.save();float scale=getWidth()/540f;c.scale(scale,scale);
     glasses.setBounds(238,21,302,85);glasses.setTint(Color.GREEN);glasses.draw(c);
@@ -31,39 +33,75 @@ final class LensCanvas extends View {
     c.restoreToCount(save);
   }
   private static void write(Canvas c,Paint p,String s,float x,float center,int size,int shade,float width){
-    p.setStyle(Paint.Style.FILL);p.setTextSize(size);p.setTypeface(Typeface.DEFAULT);p.setTextScaleX(1);
-    p.setColor(Color.rgb(0,shade,0));float span=p.measureText(s);
+    write(c,p,s,x,center,size,shade,width,false);
+  }
+  private static void write(Canvas c,Paint p,String s,float x,float center,int size,int shade,float width,boolean key){
+    if(s.isEmpty())return;
+    p.setStyle(Paint.Style.FILL);p.setTextSize(size);p.setTypeface(key?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextScaleX(1);
+    float span=p.measureText(s);
     if(span>width)p.setTextScaleX(width/span);
-    c.drawText(s,x,center-(p.ascent()+p.descent())/2,p);
+    float baseline=center-(p.ascent()+p.descent())/2;
+    if(key){
+      p.setColor(Color.BLACK);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
+      p.setStrokeWidth(size>=16?2.1f:1.7f);c.drawText(s,x,baseline,p);p.setStyle(Paint.Style.FILL);
+    }
+    p.setColor(key?Color.WHITE:Color.rgb(0,shade,0));c.drawText(s,x,baseline,p);
+  }
+  /** Keep the broad arrow shapes independent of Android's emoji and font fallbacks. */
+  private static void arrow(Canvas c,Paint p,int dir,boolean key){
+    Path path=new Path();int saved=c.save();
+    if(dir==2||dir==4||dir==9)c.scale(-1,1,87,90);
+    switch(dir){
+      case 1:path.moveTo(87,148);path.lineTo(87,56);path.moveTo(50,81);path.lineTo(87,43);path.lineTo(124,81);break;
+      case 2:case 3:
+        path.moveTo(57,148);path.lineTo(57,73);path.lineTo(122,73);
+        path.moveTo(99,38);path.lineTo(134,73);path.lineTo(99,108);break;
+      case 4:case 5:case 9:case 10:
+        path.moveTo(48,144);path.lineTo(119,58);path.moveTo(77,48);path.lineTo(127,48);path.lineTo(127,99);break;
+      case 6:path.moveTo(125,148);path.lineTo(125,77);path.cubicTo(125,25,50,25,50,77);
+        path.lineTo(50,124);path.moveTo(23,108);path.lineTo(50,135);path.lineTo(77,108);break;
+      case 7:case 8:path.addCircle(87,91,43,Path.Direction.CW);
+        if(dir==8)path.addCircle(87,91,8,Path.Direction.CW);
+        else{path.moveTo(87,134);path.lineTo(87,158);}break;
+      default:c.restoreToCount(saved);return;
+    }
+    p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.SQUARE);
+    if(key){p.setStrokeWidth(22);p.setColor(Color.BLACK);c.drawPath(path,p);}
+    p.setStrokeWidth(17);p.setColor(key?Color.WHITE:Color.GREEN);c.drawPath(path,p);
+    p.setStyle(Paint.Style.FILL);c.restoreToCount(saved);
   }
   static void drawShot(Canvas c,Paint p,LensShot s,int width,int height){
-    c.drawColor(Color.BLACK);int mark=c.save();
+    drawShot(c,p,s,width,height,false);
+  }
+  static void drawShot(Canvas c,Paint p,LensShot s,int width,int height,boolean key){
+    c.drawColor(key?Color.GREEN:Color.BLACK);int mark=c.save();
+    p.setTextAlign(Paint.Align.LEFT);
     float scale=Math.min(width/540f,height/220f);
     c.translate((width-540f*scale)/2,(height-220f*scale)/2);c.scale(scale,scale);
     if(s==null){
-      write(c,p,"隨行",19,72,20,255,490);
-      write(c,p,"等待鏡片訊息",19,113,18,179,491);c.restoreToCount(mark);return;
+      write(c,p,"隨行",19,72,20,255,490,key);
+      write(c,p,"等待鏡片訊息",19,113,18,179,491,key);c.restoreToCount(mark);return;
     }
     boolean live=s.kind=='n'||s.kind=='c'||s.kind=='b';
     if(s.kind=='n'&&s.page>0){
-      NavStep.Move[] arrows=NavStep.Move.values();
-      write(c,p,arrows[Math.min(s.page,arrows.length-1)].symbol,19,92,94,248,105);
+      arrow(c,p,s.page,key);
     }
-    int left=s.kind=='n'&&s.page>0?142:14;
+    int left=s.kind=='n'&&s.page>0?184:14;
     for(int i=0;i<5;i++){
       int shade=live?(i==0?185:i==4?165:255):255;
-      write(c,p,s.lines[i],left,19.5f+i*33,18,shade,526-left);
+      write(c,p,s.lines[i],left,19.5f+i*33,18,shade,526-left,key);
     }
     if(!live){
       boolean question=s.page<s.aux;
       int pos=question?s.page:s.page-s.aux+1;
       int count=Math.max(1,question?s.aux-1:s.total-s.aux+1);
-      write(c,p,s.pageHint(),14,182,14,187,160);
+      write(c,p,s.pageHint(),14,182,14,187,185,key);
       String counter=pos+"/"+count;
       int leftEnd=451-counter.length()*8;
-      p.setColor(Color.rgb(0,67,0));c.drawRect(leftEnd,181,leftEnd+60,183,p);
-      p.setColor(Color.rgb(0,177,0));c.drawRect(leftEnd,181,leftEnd+Math.max(2f,60f*Math.min(1f,(float)pos/count)),183,p);
-      for(int i=0;i<counter.length();i++)write(c,p,counter.substring(i,i+1),527-8*(counter.length()-i),182,13,170,8);
+      p.setStyle(Paint.Style.FILL);p.setColor(key?Color.BLACK:Color.rgb(0,67,0));
+      c.drawRect(leftEnd,180,leftEnd+60,184,p);
+      p.setColor(key?Color.WHITE:Color.rgb(0,177,0));c.drawRect(leftEnd,181,leftEnd+Math.max(2f,60f*Math.min(1f,(float)pos/count)),183,p);
+      for(int i=0;i<counter.length();i++)write(c,p,counter.substring(i,i+1),527-8*(counter.length()-i),182,13,170,8,key);
     }
     c.restoreToCount(mark);
   }

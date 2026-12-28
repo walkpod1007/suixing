@@ -17,6 +17,7 @@ param(
   [switch]$DeckFilm,
   [switch]$ReuseDeck,
   [switch]$GeminiOnly,
+  [switch]$GreenOnly,
   [ValidateRange(0,2000)][int]$SoakTurns=0,
   [ValidateRange(0,120)][int]$SoakCadence=6,
   [switch]$SlowCard
@@ -179,6 +180,14 @@ try{
   Assert-FieldTest ($trace.Contains("dictionary=true")) 'traditional dictionary packaged'
   Assert-FieldTest ($trace.Contains("listener=false")) 'maps do not read notifications'
   Assert-FieldTest ($hello.protocol -eq 1 -and $hello.capabilities -contains 'events') 'Spare handshake'
+  if($GreenOnly){
+    if(!$Screens){throw 'GreenOnly requires a new Screens folder'}
+    $null=Read-FieldEndpoint 'native_fixture'
+    . "$PSScriptRoot\ui-controls.ps1"
+    . "$PSScriptRoot\movie-tools.ps1"
+    . "$PSScriptRoot\green.ps1"
+    return
+  }
   if($PanelOnly){
     if(!$Screens){throw 'Panel controls require isolated fixture screens'}
     $null=Read-FieldEndpoint 'native_fixture'
