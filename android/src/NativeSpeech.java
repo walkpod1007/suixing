@@ -54,10 +54,14 @@ final class NativeSpeech {
     if(s.matches("^(?:請問|請幫我|幫我|我想問|想問|我想知道|我想要|我想|如果|我現在|那個|關於).*(?:的|把|跟|和|去|到|在|用|對|從|要|想|第|一個)$"))return true;
     return s.matches("(?i)(?:iwantto(?:ask|know)?|couldyou(?:please)?|canyou(?:please)?|pleasehelpme|iwaswonderingif)");
   }
-  private static String append(String a,String b){
+  private static String append(String a,String b,boolean verbatim){
     if(a.isEmpty()||b.isEmpty())return a+b;
     String left=a.replaceFirst("[\\s　，,。．…]+$","");
     if(left.isEmpty())return b;
+    // "我想問一下" followed by the complete restarted question is common
+    // after a premature pause. Only collapse an entire unfinished opener.
+    if(!verbatim&&left.codePointCount(0,left.length())>=4&&b.length()>left.length()&&
+        b.startsWith(left)&&incomplete(left))return b;
     int end=left.codePointBefore(left.length()),first=b.codePointAt(0);
     boolean space=end<128&&first<128&&Character.isLetterOrDigit(end)&&Character.isLetterOrDigit(first);
     return left+(space?" ":"")+b;
@@ -76,7 +80,8 @@ final class NativeSpeech {
         turn>0&&ordinal>0&&(turn<ordinal||turn==ordinal&&!last.equals(raw))))clear();
     if(pending()&&turn>0&&turn==ordinal&&last.equals(raw))
       return new Result("",manual?"接著說，說完請說「說完了」。":"接著說。",true);
-    String shorthand=bare(raw);
+    String body=Command.speechBody(raw);
+    String shorthand=bare(body);
     Command.Kind command=kind.apply(raw);
     if(pending()&&(command==END||shorthand.matches("算了|取消|取消這句|不用了|先不要|暫停|不要送出"))){
       clear();cancelled++;return stop("已取消，這句沒有送出。");
@@ -86,13 +91,13 @@ final class NativeSpeech {
     }
     boolean done=shorthand.matches("說完了|講完了|我說完了|我講完了|送出|可以送出了|現在送出|請送出");
     if(!pending()&&done)return stop("沒有待送的句子。");
-    Matcher begin=BEGIN.matcher(raw);
+    Matcher begin=BEGIN.matcher(body);
     boolean opening=begin.find();
     if(!pending()&&!opening){
-      if(command!=ASK||!incomplete(raw))return direct(raw);
-      draft=raw;return hold(raw,key,turn,now);
+      if(command!=ASK||!incomplete(body))return direct(raw);
+      draft=body;return hold(raw,key,turn,now);
     }
-    String part=done?"":opening?raw.substring(begin.end()).trim():raw;
+    String part=done?"":opening?body.substring(begin.end()).trim():manual?raw:body;
     if(opening)manual=true;
     Matcher finish=FINISH.matcher(part);
     if(finish.find()&&!part.substring(0,finish.start()).matches(".*(?:沒|没|不|還沒|还没)$")){
@@ -101,7 +106,7 @@ final class NativeSpeech {
     if(!part.isEmpty()&&kind.apply(part)!=ASK){
       clear();cancelled++;return stop("這句沒有送出。指令請單獨再說一次。");
     }
-    String joined=append(draft,part);
+    String joined=append(draft,part,manual);
     if(joined.length()>MAX_CHARS||parts>=MAX_PARTS&&!done){
       clear();cancelled++;return stop("這句太長，沒有送出。請分成兩個問題。");
     }

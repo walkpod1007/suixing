@@ -11,7 +11,9 @@ public final class GeminiFixture extends Activity {
   LinearLayout history,root;EditText field;Button send;TextView welcome;
   String topic="";
   int follows;
-  boolean stressRows;
+  boolean stressRows,showedCard;
+  boolean swapOnInput,swapReply,leaveOnInput,leaveAfterSend;
+  String beforeSwap;
   String name="";boolean hideTitle,duplicateTitle;
   LinearLayout panel,background;boolean nested;
   Button control(LinearLayout parent,String title,View.OnClickListener click){
@@ -92,6 +94,18 @@ public final class GeminiFixture extends Activity {
       if(i.getBooleanExtra("untitled",false))name="暫時未命名";
       if(i.getBooleanExtra("duplicate_title",false)){hideTitle=false;duplicateTitle=true;}
       if(i.getBooleanExtra("stress_rows",false))stressRows=true;
+      if(i.getBooleanExtra("swap_on_input",false))swapOnInput=true;
+      if(i.getBooleanExtra("swap_reply",false)){swapOnInput=true;swapReply=true;}
+      if(i.getBooleanExtra("leave_after_send",false))leaveAfterSend=true;
+      if(i.getBooleanExtra("leave_on_input",false))leaveOnInput=true;
+      if(i.getBooleanExtra("restore_window",false)){
+        history.setVisibility(View.VISIBLE);welcome.setVisibility(View.GONE);
+        if(beforeSwap!=null){
+          TextView last=history.findViewById(swapReply?R.id.assistant_robin_text:R.id.assistant_robin_user_message_text);
+          last.setText(beforeSwap);beforeSwap=null;swapReply=false;
+          field.setText("");
+        }
+      }
       if(i.getBooleanExtra("restore_title",false)){hideTitle=false;duplicateTitle=false;}
       if(i.getBooleanExtra("blank_window",false)){history.setVisibility(View.GONE);welcome.setVisibility(View.VISIBLE);}
       if(i.getBooleanExtra("compose_draft",false))field.setText("尚未送出的模擬草稿");
@@ -107,7 +121,7 @@ public final class GeminiFixture extends Activity {
     control(buttons,"更多選項",v->popup());
     Button fresh=new Button(this);fresh.setText("新對話");fresh.setContentDescription("新對話");
     fresh.setOnClickListener(v->{
-      topic="";name="";history.removeAllViews();field.setText("");welcome.setVisibility(View.VISIBLE);
+      topic="";name="";showedCard=false;history.removeAllViews();field.setText("");welcome.setVisibility(View.VISIBLE);
     });
     buttons.addView(fresh);
     welcome=label(panel,R.id.assistant_robin_zero_state_content_sheet,"離線服務測試");
@@ -120,7 +134,18 @@ public final class GeminiFixture extends Activity {
     field.addTextChangedListener(new android.text.TextWatcher(){
       public void beforeTextChanged(CharSequence s,int i,int n,int m){}
       public void onTextChanged(CharSequence s,int i,int n,int m){}
-      public void afterTextChanged(android.text.Editable s){if(s.length()>0)bar.setVisibility(View.VISIBLE);}
+      public void afterTextChanged(android.text.Editable s){
+        if(s.length()==0)return;
+        bar.setVisibility(View.VISIBLE);
+        if(leaveOnInput){leaveOnInput=false;moveTaskToBack(true);return;}
+        // A different thread appears in the same window between composing and clicking.
+        if(swapOnInput){
+          swapOnInput=false;
+          TextView last=history.findViewById(swapReply?R.id.assistant_robin_text:R.id.assistant_robin_user_message_text);
+          beforeSwap=last.getText().toString();
+          last.setText(swapReply?"另一個對話的回答":"另一個對話的問題");
+        }
+      }
     });
     setContentView(root);
   }
@@ -148,6 +173,32 @@ public final class GeminiFixture extends Activity {
     // A first response on the new day may be a card or video title. The
     // following question must still be able to refer to the prior topic.
     if(q.contains("日本")&&q.contains("下雪"))topic="日本下雪";
+    if(leaveAfterSend){
+      // The submit action succeeded, but the screen was left before the next poll.
+      leaveAfterSend=false;
+      history.setVisibility(View.GONE);
+      moveTaskToBack(true);
+    }
+    if(q.endsWith("只回天氣圖卡。")||q.endsWith("圖卡文字晚到。")||q.endsWith("圖卡有操作按鈕。")){
+      showedCard=true;content.removeView(answer);
+      LinearLayout card=box(content,R.id.assistant_eml_card_container);
+      label(card,View.NO_ID,"卡片上的按鈕，不是回答");
+      if(q.endsWith("圖卡有操作按鈕。")){
+        TextView action=label(card,R.id.assistant_robin_text,"開啟模擬地圖");
+        action.setOnClickListener(v->finish());
+      }
+      ((View)send.getParent()).setVisibility(View.GONE);
+      if(q.endsWith("圖卡文字晚到。")){
+        TextView busy=label(panel,R.id.assistant_robin_stop_icon_button_compose,"生成中");
+        card.postDelayed(()->{
+          label(content,R.id.assistant_robin_text,"晚到的答案，札幌正在下雪。");
+          panel.removeView(busy);
+        },6000);
+      }
+      LinearLayout footer=box(history,R.id.assistant_robin_message_content_actions_section);
+      label(footer,R.id.assistant_robin_message_content_actions_options_copy_content,"複製");
+      return;
+    }
     if(q.endsWith("測試影片標題。")){
       View holder=(View)send.getParent();holder.setVisibility(View.GONE);
       TextView busy=label(panel,R.id.assistant_robin_stop_icon_button_compose,"停止生成回應");
@@ -207,7 +258,8 @@ public final class GeminiFixture extends Activity {
     String current=cut<0?q:q.substring(cut+divider.length());
     String context=cut<0?"":q.substring(0,cut);
     boolean restored=context.contains("以下是較早的問答摘錄")&&context.contains("日本")&&context.contains("下雪");
-    String s=current.contains("那四個字最後兩個字")?"收到":current.contains("我說現在")||current.contains("我是說現在")?
+    String s=showedCard&&current.equals("請用文字說明。")?"剛才的圖卡顯示札幌有雪。":
+        current.contains("那四個字最後兩個字")?"收到":current.contains("我說現在")||current.contains("我是說現在")?
         (topic.isEmpty()?"失去上文":restored?"交接後仍記得日本下雪。":"同一個對話，問的是日本目前有沒有下雪。"):
         current.contains("請只回答這四個字")?"鏡片收到":current.contains("前兩個字")?"鏡片":
         current.contains("日本")?"日本有些地區冬季會下雪。":"測試回答。";

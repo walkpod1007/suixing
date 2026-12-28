@@ -876,7 +876,7 @@ public final class MainActivity extends Activity {
     add(body,desc("眼鏡語音由 Spare 辨識。筆記留在本機，步行規劃會把起點和目的地交給 Google Maps。"),10);
     add(body,button(nativeMode()?"切換至 MiniMax API":"切換至 Pixel Gemini",SUB,PANEL,this::pickProvider),12);
     add(body,button("語音口令與可用 App",INK,PANEL,()->alert("跟眼鏡說",Command.help()+"\n\n支援 Gemini、Google 地圖、相機、行事曆、時鐘、YouTube 和 LINE。只會開啟 App。")),14);
-    add(body,button("關於隨行與授權",INK,PANEL,()->alert("隨行 1.1.0-beta.2 · 個人非商業使用","沿用 Spare io 開源啟動器與圖示，改為四個自訂入口，加入繁體中文、眼鏡圖案與 Android 快速設定。\n\n繁體轉換使用 OpenCC 1.4.2 字典。手機離線聽寫採 Vosk 0.3.75、中文模型 0.22 和英文喚醒模型 0.15（Apache 2.0）。日英翻譯採 OPUS-MT 與 ONNX Runtime。\n\nRequired Notice: Copyright (c) 2026 Technologie Spare inc. (https://spare.cool)\nPolyForm Noncommercial 1.0.0\nhttps://polyformproject.org/licenses/noncommercial/1.0.0/")),8);
+    add(body,button("關於隨行與授權",INK,PANEL,()->alert("隨行 1.1.0-beta.3 · 個人非商業使用","沿用 Spare io 開源啟動器與圖示，改為四個自訂入口，加入繁體中文、眼鏡圖案與 Android 快速設定。\n\n繁體轉換使用 OpenCC 1.4.2 字典。手機離線聽寫採 Vosk 0.3.75、中文模型 0.22 和英文喚醒模型 0.15（Apache 2.0）。日英翻譯採 OPUS-MT 與 ONNX Runtime。\n\nRequired Notice: Copyright (c) 2026 Technologie Spare inc. (https://spare.cool)\nPolyForm Noncommercial 1.0.0\nhttps://polyformproject.org/licenses/noncommercial/1.0.0/")),8);
     if(key&&!nativeMode())add(body,button("移除 MiniMax 金鑰",SUB,BG,()->new AlertDialog.Builder(this).setTitle("移除這支手機上的金鑰？")
       .setMessage("筆記與眼鏡配對會保留。").setPositiveButton("移除",(d,n)->{
         try{Vault.remove(this);change(5);}catch(Exception e){toast("移除失敗");}

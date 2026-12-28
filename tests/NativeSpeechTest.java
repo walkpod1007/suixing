@@ -27,6 +27,19 @@ final class NativeSpeechTest {
     check(say("如果我明天",2).listen,"chain another fragment");
     check(say("去京都會下雪嗎？",3).text.equals("我想問一下如果我明天去京都會下雪嗎？"),"three phrases one answer");
     check(mic.commits==1&&!mic.pending(),"one commit");
+    for(String prefix:new String[]{"Hello RayNeo，","hello ray neo ","嘿，Ray-Neo！","隨行，","随行，","Hey Nova, "}){
+      check(say(prefix+"先聽我說",1).listen&&say("我明天要去京都",2).listen,"addressed manual hold: "+prefix);
+      check(say(prefix+"說完了",3).text.equals("我明天要去京都"),"addressed finish: "+prefix);
+      check(say(prefix+"如果我明天",1).listen&&say("去京都要帶傘嗎？",2).text.equals("如果我明天去京都要帶傘嗎？"),"addressed fragment: "+prefix);
+      check(say(prefix+"先聽我說",1).listen&&say(prefix+"取消",2).text.isEmpty()&&!mic.pending(),"addressed cancel: "+prefix);
+      check(say(prefix+"我要導航",1).text.equals(prefix+"我要導航"),"direct route stays direct: "+prefix);
+    }
+    check(say("我想問一下。",1).listen&&say("我想問一下京都會下雪嗎？",2).text.equals("我想問一下京都會下雪嗎？"),"replacement dictation does not repeat an unfinished opener");
+    check(say("如果我明天",1).listen&&say("如果我明天去京都呢？",2).text.equals("如果我明天去京都呢？"),"restarted conditional");
+    check(say("先聽我說",1).listen&&say("謝謝",2).listen&&say("謝謝你的幫忙",3).listen&&say("說完了",4).text.equals("謝謝謝謝你的幫忙"),"keep deliberate repetitions in manual mode");
+    check(say("先聽我說",1).listen&&say("我想問一下",2).listen&&say("我想問一下這句話怎麼翻？",3).listen&&say("送出",4).text.equals("我想問一下我想問一下這句話怎麼翻？"),"manual speech remains verbatim");
+    check(say("先聽我說",1).listen&&say("Hello RayNeo，開始錄音",2).text.isEmpty()&&!mic.pending(),"an addressed device command cannot be assembled from a draft");
+    check(say("Hello RayNeo，先聽我說",1).listen&&say("你知道 Hello RayNeo 是什麼嗎？",2).listen&&say("送出",3).text.equals("你知道 Hello RayNeo 是什麼嗎？"),"inner wake words stay in the question");
     check(say("先聽我說。",1).listen,"manual mode");
     check(say("日本",2).listen&&say("有下雪嗎？",3).listen,"hold complete question");
     check(say("說完了。",4).text.equals("日本有下雪嗎？"),"finish once");

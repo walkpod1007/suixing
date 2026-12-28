@@ -242,6 +242,12 @@ public final class PhoneTest {
     cmd("開始連續對話",CONVERSATION,"","");
     cmd("隨行，繼續今天的對話。",CONVERSATION,"","");
     cmd("聲控連續對話",CONVERSATION,"","");
+    cmd("接回今天的對話",CONVERSATION,"","");
+    cmd("繼續剛才的話題。",CONVERSATION,"","");
+    cmd("Hello RayNeo，接續上一段聊天",CONVERSATION,"","");
+    cmd("接續剛剛跟 Gemini 的對話",CONVERSATION,"","");
+    cmd("接續上一個話題，札幌在哪裡？",ASK,"接續上一個話題，札幌在哪裡？","");
+    cmd("如何繼續剛才的對話？",ASK,"如何繼續剛才的對話？","");
     cmd("Hey Ray Neo，開始連續對話！",CONVERSATION,"","");
     cmd("結束連續對話。",END,"","");
     cmd("Hello RayNeo 帶我去臺北車站",ROUTE,"臺北車站","walking");

@@ -60,11 +60,15 @@ final class Command {
     String s=Taiwan.spoken(clean(text)).replaceAll("[\\s　，,。.!！?？、]","");
     return s.matches("(?:隨行)?(?:停止|結束|關閉)(?:即時|實時|手機|持續|連續)?錄音(?:並儲存)?");
   }
+  // Spare can include the spoken wake phrase in a single transcription.
+  // Use the same anchored prefixes for draft controls and the final command.
+  static String speechBody(String input){
+    return PREFIX.matcher(VOCATIVE.matcher(input).replaceFirst("")).replaceFirst("");
+  }
   static Command parse(String input,String defaultLang,String defaultMode){
     String original=clean(input);
-    String line=VOCATIVE.matcher(original).replaceFirst("");
-    if(line.isEmpty()&&!original.isEmpty())return new Command(Kind.CONVERSATION,"");
-    line=PREFIX.matcher(line).replaceFirst("");
+    String line=speechBody(original);
+    if(line.isEmpty()&&VOCATIVE.matcher(original).matches())return new Command(Kind.CONVERSATION,"");
     // A vocative is optional. Keep questions about the name Gemini intact.
     if(line.matches("(?i)^(?:hey[ ]+)?gemini[\\s　,，。:：！!、]*.+")){
       String rest=line.replaceFirst("(?i)^(?:hey[ ]+)?gemini"+SEP,"");
@@ -75,6 +79,10 @@ final class Command {
     String shortForm=s.replaceFirst("[\\s。.!！?？]+$","");
     String intent=Taiwan.spoken(shortForm).replaceAll("[\\s　，,、。！？!?：:.]","");
     if(intent.matches("(?i)(?:我要|我想)?(?:啟動|開啟|開始|打開|進入|恢復|繼續)(?:今天的?|隨行|gemini)?(?:連續|持續|語音|自由)?(?:對話|聊天|接話)(?:模式)?|(?:隨行|gemini)?(?:連續|持續)(?:對話|聊天|接話)(?:模式)?|(?:start|resume)(?:continuous)?(?:conversation|chat)"))
+      return new Command(Kind.CONVERSATION,"");
+    // A stand-alone request to resume arms the existing listener. The next
+    // question verifies the daily thread; the command itself is never a prompt.
+    if(intent.matches("(?i)(?:我要|我想|我們)?(?:接回|接續|繼續|恢復|回到)(?:今天|剛才|剛剛|上一(?:個|段|次)|之前)(?:跟|和)?(?:gemini)?的?(?:連續|語音)?(?:對話|聊天|話題)"))
       return new Command(Kind.CONVERSATION,"");
     if(intent.matches("(?:關閉|結束|停止|暫停|退出)(?:連續|持續|語音|自由)(?:對話|聊天|接話)(?:模式)?"))return new Command(Kind.END,"");
     String language=InterpretText.start(intent);

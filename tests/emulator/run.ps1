@@ -17,6 +17,7 @@ param(
   [switch]$DeckFilm,
   [switch]$ReuseDeck,
   [switch]$GeminiOnly,
+  [switch]$RecoveryOnly,
   [switch]$GreenOnly,
   [switch]$NavigationOnly,
   [switch]$VoiceOnly,
@@ -26,6 +27,12 @@ param(
   [switch]$SlowCard
 )
 $ErrorActionPreference='Stop'
+if($RecoveryOnly){
+  if($SoakTurns -or $DeckOnly -or $PanelOnly -or $InterpreterOnly -or $VoiceOnly -or $WakeOnly -or $NavigationOnly -or $GreenOnly -or $SlowCard){
+    throw 'Use -RecoveryOnly on its own'
+  }
+  $GeminiOnly=$true
+}
 if($GreenOnly -and ($WakeOnly -or $VoiceOnly -or $NavigationOnly -or $DeckOnly -or $SoakTurns -or $PanelOnly -or $InterpreterOnly)){throw 'Choose one isolated film fixture'}
 if($WakeOnly -and (!$Screens -or $SoakTurns -or $DeckOnly -or $PanelOnly -or $InterpreterOnly -or $VoiceOnly -or $NavigationOnly)){throw 'Use -WakeOnly with a separate screen folder'}
 if($NavigationOnly -or $VoiceOnly){
@@ -424,6 +431,7 @@ try{
     Assert-FieldTest ((Read-FieldGemini).Contains('enabled=true')) 'the test service is connected only to the fake app'
     Start-FieldDemo
     if($SoakTurns){. "$PSScriptRoot\continuity.ps1";return}
+    if($RecoveryOnly){. "$PSScriptRoot\recovery.ps1";return}
     if($DeckOnly){. "$PSScriptRoot\deck.ps1";return}
     if($NavigationOnly){. "$PSScriptRoot\navigation.ps1";return}
     if($VoiceOnly){. "$PSScriptRoot\voice.ps1";return}
