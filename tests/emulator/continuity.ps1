@@ -91,14 +91,24 @@ for($round=1;$round -le $SoakTurns;$round++){
     if($retry.info -cne $f.info -or $retry.r0 -cne $f.r0){throw "Mismatched retry $round"}
   }
   if((Read-PanelMessage "ready/$id").allow -ne "$id" -or (Read-PanelMessage "ready/$id").allow -ne '0'){throw "Wrong continuation grant $round"}
-  if($round%8 -eq 0){
-    # A relaunch should return the final page but never automatically renew a mic grant.
-    $frozen=Read-PanelMessage 'front/1'
-    if($frozen.info -cne $f.info -or $frozen.r0 -cne $f.r0 -or (Read-PanelMessage "ready/$id").allow -ne '0'){throw "Replay repeated a turn $round"}
-  }
   if($round%10 -eq 0){
     $orig=Read-PanelMessage "front/$($id*10000+2)"
     if($orig.r0 -cne $q -or $orig.info.Substring(5,4) -ne "0001"){throw "Original prompt not preserved $round"}
+  }
+  if($round%8 -eq 0 -or $day -ne $endDay){
+    # Read the original before a cold open: the latter must clear yesterday.
+    $frozen=Read-PanelMessage 'front/1'
+    $reopenDay=(Invoke-AvdCommand @('shell','date','+%F')).Trim()
+    $same=$frozen.info -ceq $f.info -and $frozen.r0 -ceq $f.r0
+    $idle=$frozen.info -ceq '00000000100010001i'
+    if($day -ne $endDay){
+      if(!$idle){throw "Cold open exposed yesterday's turn $round"}
+    }elseif(!$same){
+      # The clock can also roll during the open or just before Android commits.
+      $recovered=$beginDay -ne $day -and $frozen.info.StartsWith('99999') -and $frozen.r0 -ceq $f.r0
+      if(!($idle -and $reopenDay -ne $day) -and !$recovered){throw "Unexpected replay $round"}
+    }
+    if((Read-PanelMessage "ready/$id").allow -ne '0'){throw "Replay renewed a turn $round"}
   }
   $permits++
   $status=Read-FieldGemini

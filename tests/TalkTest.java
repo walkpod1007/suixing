@@ -26,6 +26,28 @@ final class TalkTest {
     long tomorrow=System.currentTimeMillis()+36*60*60*1000L;
     check(!inProgress.available("0",tomorrow),"opening a different day must not show a previous question");
     check(inProgress.available("92",tomorrow),"a live request started before midnight can still show its answer");
+    // Change only this test JVM's date. Monotonic time and the lifetime of
+    // the active conversation stay unmodified.
+    TimeZone originalZone=TimeZone.getDefault();
+    try{
+      TimeZone.setDefault(TimeZone.getTimeZone("GMT-12:00"));
+      LensReader.Turn active=new LensReader.Turn("83","那裡冬天會下雪嗎？",true);
+      LensReader.Turn saved=new LensReader.Turn("99999","上次的問題");
+      TimeZone.setDefault(TimeZone.getTimeZone("GMT+14:00"));
+      long nextDate=System.currentTimeMillis();
+      check(!Talk.day(nextDate).equals(active.day),"test crosses a calendar date");
+      check(!active.available("0",nextDate),"opening from the home page keeps the previous day's answer private");
+      check(!active.allowNext("83"),"a pending answer cannot start listening");
+      active.complete("冬天常下雪。",false);
+      check(!active.allowNext("83"),"the final page must be read before the next question");
+      active.view(0,true);
+      check(!active.allowNext("0")&&!active.allowNext("82"),"neither a reopen nor a different question can resume listening");
+      check(active.allowNext("83")&&!active.allowNext("83"),"an active answer spanning midnight grants exactly one follow-up");
+      saved.complete("先前的回答",false);saved.view(0,true);
+      check(!saved.allowNext("99999"),"replaying a saved reply never starts listening");
+    }finally{
+      TimeZone.setDefault(originalZone);
+    }
     for(String input:List.of("一二三四五六七八九十一二三四終", "0123456789".repeat(24),
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(5),"b".repeat(119),"H".repeat(52),"m".repeat(45),
         "我想從台北車站到 Songshan Airport，約幾分鐘？","明天的天氣會不會下雪呢？".repeat(7),
