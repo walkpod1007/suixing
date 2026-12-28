@@ -55,7 +55,10 @@ final class LensReader {
       return !expired()&&(!"0".equals(requested)||Talk.day(now).equals(day));
     }
     synchronized boolean allowNext(String expected){
-      if(!expected.equals(id)||!eligible||!lastPage||!"done".equals(state)||!available("0",System.currentTimeMillis()))return false;
+      // The final page belongs to the active ticket, even if the date changed
+      // while Gemini was answering. A newly opened reader still uses key zero.
+      if(!id.equals(expected)||"0".equals(expected)||!eligible||!lastPage||!"done".equals(state)
+          ||!available(expected,System.currentTimeMillis()))return false;
       eligible=false;return true;
     }
     JSONObject view(int requested)throws JSONException{return view(requested,false);}

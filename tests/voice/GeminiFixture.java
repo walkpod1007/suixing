@@ -145,6 +145,9 @@ public final class GeminiFixture extends Activity {
     LinearLayout row=box(history,R.id.assistant_robin_content_message_container);
     LinearLayout content=box(row,R.id.assistant_robin_message_content);
     TextView answer=label(content,R.id.assistant_robin_text,"這是還未完成的暫時內容");
+    // A first response on the new day may be a card or video title. The
+    // following question must still be able to refer to the prior topic.
+    if(q.contains("日本")&&q.contains("下雪"))topic="日本下雪";
     if(q.endsWith("測試影片標題。")){
       View holder=(View)send.getParent();holder.setVisibility(View.GONE);
       TextView busy=label(panel,R.id.assistant_robin_stop_icon_button_compose,"停止生成回應");
@@ -203,7 +206,6 @@ public final class GeminiFixture extends Activity {
     int cut=q.lastIndexOf(divider);
     String current=cut<0?q:q.substring(cut+divider.length());
     String context=cut<0?"":q.substring(0,cut);
-    if(q.contains("日本")&&q.contains("下雪"))topic="日本下雪";
     boolean restored=context.contains("以下是較早的問答摘錄")&&context.contains("日本")&&context.contains("下雪");
     String s=current.contains("那四個字最後兩個字")?"收到":current.contains("我說現在")||current.contains("我是說現在")?
         (topic.isEmpty()?"失去上文":restored?"交接後仍記得日本下雪。":"同一個對話，問的是日本目前有沒有下雪。"):
