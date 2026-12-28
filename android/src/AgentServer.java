@@ -47,6 +47,7 @@ final class AgentServer implements AutoCloseable {
     default long preparedTranslation(){return 0;}
     default String firstTranslation(long selection,int key,String phrase)throws Exception{return LiveFrame.closed("請重新選擇語言","這句沒有送出");}
     default void lensWritten(String response){}
+    default void movieText(String text,boolean question,boolean append){}
     default Talk.Pair lastGlassesReply(){return null;}
     JSONObject navigation()throws JSONException;
     void state(String action);
@@ -261,6 +262,9 @@ final class AgentServer implements AutoCloseable {
     json(out,200,obj);
     try{handler.lensWritten(obj);}catch(RuntimeException ignored){}
   }
+  private void movieText(String text,boolean question,boolean append){
+    try{handler.movieText(text,question,append);}catch(RuntimeException ignored){}
+  }
   private static void json(OutputStream out,int code,String obj)throws IOException{
     write(out,"HTTP/1.1 "+code+(code==200?" OK":" Error")+"\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: "+utf(obj).length+"\r\n\r\n"+obj);
   }
@@ -448,7 +452,8 @@ final class AgentServer implements AutoCloseable {
             String index=cursor(Integer.toString(Integer.parseInt(arg)%1000000000));
             if(index==null)throw new Bad(400);
             if(front)writeLens(out,flat(readFront(index,apps.main(h.get("x-spare-app"))),arg,true));
-          else json(out,200,flat(readTalk(index,dense),arg,dense));return;
+          else if(dense)writeLens(out,flat(readTalk(index,true),arg,true));
+          else json(out,200,flat(readTalk(index,false),arg,false));return;
           }
           if(path.startsWith("/v1/spare/app/talk/")||path.equals("/v1/spare/app/talk")){
             if(!apps.reader(h.get("x-spare-app")))throw new Bad(403);
@@ -467,7 +472,13 @@ final class AgentServer implements AutoCloseable {
             String app=handler.lensApp();
             if(app.isEmpty()||!app.equals(h.get("x-spare-app")))throw new Bad(403);
             String tag=path.substring(path.lastIndexOf('/')+1);
-            json(out,200,handler.navigation().put("tag",tag).toString());return;
+            JSONObject step=handler.navigation().put("tag",tag);
+            json(out,200,step.toString());
+            try{
+              String frame=LiveFrame.route(step);
+              if(frame!=null)handler.lensWritten(flat(frame,tag,true));
+            }catch(Exception ignored){/* The route was already delivered. Capture is best effort. */}
+            return;
           }
           throw new Bad(404);
         }
@@ -501,13 +512,15 @@ final class AgentServer implements AutoCloseable {
           if(!apps.reader(h.get("x-spare-app"))||!req.optString("app","").equals(h.get("x-spare-app")))throw new Bad(403);
           phase=path.substring(path.lastIndexOf('/')+1);readerRoute=phase;
           String cleaned=flat(collect(req,phase),req.optString("arg",""),true);
-        if("commit".equals(phase))writeLens(out,cleaned);else json(out,200,cleaned);return;
+        if("commit".equals(phase)||"finish".equals(phase))writeLens(out,cleaned);else json(out,200,cleaned);return;
         }
         boolean compact=path.equals("/v1/spare/app/say5");
         if(compact||path.equals("/v1/spare/app/speak")){
           if(!apps.reader(h.get("x-spare-app"))||!req.optString("app","").equals(h.get("x-spare-app")))throw new Bad(403);
           phase="speak";readerRoute=compact?"say5":"speak";
-          json(out,200,flat(askTalk(req,compact),req.optString("arg",""),compact));return;
+          String result=flat(askTalk(req,compact),req.optString("arg",""),compact);
+          if(compact)writeLens(out,result);else json(out,200,result);
+          return;
         }
         if(path.equals("/v1/spare/app/talk")){
           if(!apps.reader(h.get("x-spare-app"))||!req.optString("app","").equals(h.get("x-spare-app")))throw new Bad(403);
@@ -529,6 +542,7 @@ final class AgentServer implements AutoCloseable {
         boolean followUp=echo&&((meta!=null&&meta.optInt("turn",1)>1)||req.getJSONArray("messages").length()>1);
         if(echo){
           flow(out,transcript(text));
+          movieText(Taiwan.spoken(text),true,false);
           handler.state(followUp?"caption_next":"caption");
         }
         long until=echo?System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Math.min(1800,650+text.length()*34L)):0;
@@ -553,12 +567,15 @@ final class AgentServer implements AutoCloseable {
           try{reply=handler.turn(text,part->{
             if(closed)throw new IOException();
             if(!emitted[0])waitForCaption(until);
-            flow(out,part);emitted[0]=true;
+            flow(out,part);
+            if(!check)movieText(part,false,emitted[0]);
+            emitted[0]=true;
           },check);}catch(Exception e){reply=Reply.failure("這次沒有完成，請再說一次。");}
           finally{ping.cancel(false);}
           if(!closed){
             if(!emitted[0])waitForCaption(until);
             answer(out,reply,emitted[0],check);
+            if(!check&&(!emitted[0]||!reply.icon.isEmpty()))movieText(reply.text,false,false);
             if(!check&&readerSlots.availablePermits()==2)reading=null;
             handler.state(check?"checked":"answered");
           }

@@ -1,0 +1,49 @@
+"""Decode the test-only AVD output with PyAV and NumPy."""
+from pathlib import Path
+import sys
+
+import av
+import numpy as np
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def verify(path, green=True, expected_count=None):
+    count, states = 0, set()
+    with av.open(str(path)) as clip:
+        require(len(clip.streams.video) == 1 and not clip.streams.audio, "expected silent video")
+        stream = clip.streams.video[0]
+        require(stream.codec_context.name == "h264", "expected AVC")
+        if green:
+            require(stream.average_rate == 30, "expected 30 fps")
+        for frame in clip.decode(stream):
+            require((frame.width, frame.height) == (1088, 448), "frame size")
+            if green:
+                require(abs(frame.time - count / 30) <= 0.0001, "nonuniform frame times")
+            rgb = frame.to_ndarray(format="rgb24")
+            corners = rgb[[3, 3, -4, -4], [3, -4, 3, -4]].astype(np.int16)
+            target = [0, 255, 0] if green else [0, 0, 0]
+            require(np.abs(corners - target).max() <= 4, f"{path.name} frame {count} background")
+            sample = rgb[::4, ::4]
+            if green:
+                require(np.count_nonzero((sample > 210).all(axis=2)) > 5, "missing white ink")
+                require(np.count_nonzero((sample < 60).all(axis=2)) > 5, "missing black outline")
+            if len(states) < 5:
+                states.add((sample[:, :, 1] < 150).tobytes())
+            count += 1
+    require(count > 0 and (expected_count is None or expected_count == count), "incorrect duration")
+    if green:
+        require(len(states) >= 3, "missing scene transitions")
+    print(f"PASS {path.name} / {count} frames")
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1])
+    original = root / "home-green.mp4"
+    require(original.read_bytes() == (root / "album-green.mp4").read_bytes(), "gallery mismatch")
+    verify(original)
+    verify(root / "green-demo.mp4", expected_count=300)
+    verify(root / "black-demo.mp4", green=False)

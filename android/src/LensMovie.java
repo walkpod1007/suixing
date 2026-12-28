@@ -7,18 +7,24 @@ import java.io.*;
 import java.nio.ByteBuffer;
 import java.util.*;
 
-/** Variable timestamp H.264 from the app's own display messages. No display, audio or camera access. */
+/** Edit-ready constant-rate chroma footage, or compact stills on black. No screen/mic access. */
 final class LensMovie {
   static final int W=1088,H=448;
   static final String MIME="video/avc";
   static final int YUV=MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible;
   interface Meter{void update(int percent);}
-  static void write(File file,List<LensShot> scene,long stop,Meter meter)throws IOException{
+  static final int FPS=30;
+  static void write(File file,List<LensShot> scene,long stop,boolean key,Meter meter)throws IOException{
     if(scene.isEmpty())throw new IOException("empty");
     MediaFormat format=MediaFormat.createVideoFormat(MIME,W,H);
     format.setInteger(MediaFormat.KEY_COLOR_FORMAT,YUV);
-    format.setInteger(MediaFormat.KEY_BIT_RATE,2100000);
-    format.setInteger(MediaFormat.KEY_FRAME_RATE,12);
+    format.setInteger(MediaFormat.KEY_BIT_RATE,key?4500000:2100000);
+    format.setInteger(MediaFormat.KEY_FRAME_RATE,key?FPS:12);
+    if(key){
+      format.setInteger(MediaFormat.KEY_COLOR_STANDARD,MediaFormat.COLOR_STANDARD_BT709);
+      format.setInteger(MediaFormat.KEY_COLOR_RANGE,MediaFormat.COLOR_RANGE_LIMITED);
+      format.setInteger(MediaFormat.KEY_COLOR_TRANSFER,MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+    }
     format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1);
     if(android.os.Build.VERSION.SDK_INT>=29)format.setInteger(MediaFormat.KEY_MAX_B_FRAMES,0);
     Exception last=null;
@@ -30,7 +36,7 @@ final class LensMovie {
         if(!flexible)continue;
         try(Encoder encoder=new Encoder()){
           encoder.open(info.getName(),format,file);
-          encoder.render(scene,stop,meter);
+          encoder.render(scene,stop,key,meter);
         }
         return;
       }catch(IOException|RuntimeException bad){
@@ -103,9 +109,25 @@ final class LensMovie {
       }
     }
     static int green(int p){return (p>>8)&255;}
-    void draw(Canvas c,Paint paint,LensShot shot){
-      LensCanvas.drawShot(c,paint,shot,W,H);
+    void draw(Canvas c,Paint paint,LensShot shot,boolean key){
+      LensCanvas.drawShot(c,paint,shot,W,H,key);
       image.getPixels(rgb,0,W,0,0,W,H);
+      if(key){
+        // Limited-range BT.709. R == B throughout the green/black/white palette.
+        // Average chroma over 2x2 pixels so fine strokes survive the 4:2:0 conversion.
+        int uv=0;
+        for(int row=0;row<H;row+=2)for(int col=0;col<W;col+=2){
+          int i=row*W+col,delta=0;
+          for(int dy=0;dy<=W;dy+=W)for(int dx=0;dx<2;dx++){
+            int n=i+dy+dx,p=rgb[n],r=p&255,g=green(p);
+            y[n]=(byte)(r==0&&g==255?174:16+((16030*r+40254*g+32768)>>16));delta+=r-g;
+          }
+          // Keep solid key blocks saturated after limited-range integer decoding.
+          u[uv]=(byte)(delta==-1020?41:128+((22200*delta+131072)>>18));
+          v[uv]=(byte)(delta==-1020?25:128+((26145*delta+131072)>>18));uv++;
+        }
+        return;
+      }
       int uv=0;
       for(int row=0;row<H;row+=2)for(int col=0;col<W;col+=2){
         int i=row*W+col;
@@ -116,16 +138,28 @@ final class LensMovie {
         u[uv]=(byte)(128-((74*g+128)>>8));v[uv]=(byte)(128-((94*g+128)>>8));uv++;
       }
     }
-    void render(List<LensShot> scene,long stop,Meter meter)throws IOException{
+    void render(List<LensShot> scene,long stop,boolean key,Meter meter)throws IOException{
       Canvas canvas=new Canvas(image);
       Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
       long start=scene.get(0).ms;
       long duration=Math.max(scene.get(scene.size()-1).ms+900,stop)-start;
+      if(key){
+        int count=(int)((duration*FPS+999)/1000),index=-1;
+        for(int n=0;n<count;n++){
+          long at=n*1000000L/FPS;
+          int before=index;
+          while(index+1<scene.size()&&(scene.get(index+1).ms-start)*1000L<=at)index++;
+          if(index!=before)draw(canvas,pen,scene.get(index),true);
+          frame(at,false);meter.update((n+1)*98/count);
+        }
+        long end=count*1000000L/FPS;
+        frame(end,true);finish(end);return;
+      }
       for(int i=0;i<scene.size();i++){
         LensShot current=scene.get(i);
         long at=current.ms-start;
         long until=(i+1<scene.size()?scene.get(i+1).ms:Math.max(current.ms+900,stop))-start;
-        draw(canvas,pen,current);
+        draw(canvas,pen,current,false);
         frame(at*1000L,false);
         // Repeat a still at a low rate so seeking and duration work on ordinary players.
         for(long t=at+1500;t<until-150;t+=1500)frame(t*1000L,false);
@@ -135,12 +169,15 @@ final class LensMovie {
         }
         meter.update((i+1)*98/scene.size());
       }
+      finish(duration*1000L);
+    }
+    void finish(long durationUs)throws IOException{
       long limit=SystemClock.elapsedRealtime()+10000L;
       while(!ended&&SystemClock.elapsedRealtime()<limit)drain(30000);
       if(!ended||written<2||!writing)throw new IOException("incomplete");
       // MediaMuxer otherwise infers the last hold from the previous (variable) interval.
       MediaCodec.BufferInfo end=new MediaCodec.BufferInfo();
-      end.set(0,0,duration*1000L,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+      end.set(0,0,durationUs,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
       mux.writeSampleData(track,ByteBuffer.allocateDirect(1),end);
       mux.stop();writing=false;
     }

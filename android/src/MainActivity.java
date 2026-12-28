@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
   String menuOrder;
   ScrollView scroll;
   Launcher menu;
+  HomeRecorder recorder;
   TextView signal,status,go,output,linkAction,testLink,details,latest,marker,say,project,voiceButton,askOnGlasses;
   TextView arrowsState,arrowsDemo,walkStatus,geminiPrompt,geminiState,readerState,dayTitle;
   MapPreview arrows;
@@ -122,6 +123,7 @@ public final class MainActivity extends Activity {
     status=label("",13,SUB,false);status.setOnClickListener(v->change(4));add(page,status,4);
     menuOrder=prefs.getString(HomePanel.ORDER,"3201");
     menu=new Launcher(this,this::feature);add(page,menu,9);
+    recorder=new HomeRecorder(this);
     tools=box(true);
     cell(tools,button("收看通知",MINT,PANEL,()->startActivity(new Intent(this,NoticeActivity.class))),1,44,0);
     cell(tools,button("自訂起始面板",MINT,PANEL,()->startActivity(new Intent(this,PanelActivity.class))),1,44,8);
@@ -153,6 +155,7 @@ public final class MainActivity extends Activity {
     refresh();
   }
   @Override protected void onPause(){
+    recorder.pause();
     if(LinkService.ui==updates)LinkService.ui=null;
     Actions.visible=false;resumed=false;super.onPause();
   }
@@ -388,6 +391,7 @@ public final class MainActivity extends Activity {
   }
   void refresh(){
     if(signal==null||isFinishing()||isDestroyed())return;
+    recorder.refresh();
     checkReaderReset();
     boolean live=LinkService.live(),running=LinkService.running(),key=Vault.present(this);
     signal.setText(live?"●  通道已連線":running?"等候連線":"連接眼鏡");
