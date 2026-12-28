@@ -631,6 +631,9 @@ try{
     Assert-FieldTest ($previewSeen -and $gateBlocked) 'stable unpunctuated title visible before follow-up is allowed'
     Assert-FieldTest ($video.info.EndsWith('d') -and $video.r0 -eq '動物園的一天，示範頻道') 'no early completion while Gemini Stop is visible'
     Assert-FieldTest ((Invoke-RestMethod -Uri "$newReader/ready/365" -Headers $rh -TimeoutSec 5).allow -eq '365') 'hands-free input only after the Stop control vanishes'
+    $null=Invoke-FieldDemo '/new'
+    Assert-FieldTest ((Invoke-FieldDemo '日本有下雪嗎？') -ceq '日本有些地區冬季會下雪。') 'the new question, not an older follow-up in the handoff, selects the reply'
+    Assert-FieldTest ((Invoke-FieldDemo '我是說現在。') -match '同一個對話') 'follow-up after a new topic stays in the active conversation'
     $null=Read-FieldEndpoint 'history_wipe'
   }finally{
     Invoke-AvdCommand @('shell','settings','delete','secure','enabled_accessibility_services')|Out-Null

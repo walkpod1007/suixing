@@ -84,6 +84,21 @@ $Screens = Join-Path $Mock 'screens'
 & ./tests/emulator/run.ps1 -Adb $Adb -Serial $Serial -Jdk $Jdk -BuildTools $BuildTools -PlatformJar $Platform -Ndk $env:ANDROID_NDK_HOME -Python $Python -TempRoot $Mock -Screens $Screens
 ```
 
+### 核對連續追問與換日
+
+完整模擬器測試會先用虛構的前一天對話驗證交接。另可在同一個專用 AVD 跑長時間測試。下例做 30 輪，若要驗證真正跨過裝置本地午夜的行為，可依當時的裝置時間加長輪數。每次要用新的輸出目錄。所有回覆都來自測試用的 Android 畫面，無需登入 Google，也不會開啟真實麥克風。
+
+```powershell
+$Turns = 30
+$Run = Join-Path $Mock ('continuity-' + [Guid]::NewGuid().ToString('N'))
+& ./tests/emulator/run.ps1 -Adb $Adb -Serial $Serial -Jdk $Jdk -BuildTools $BuildTools -PlatformJar $Platform -Ndk $env:ANDROID_NDK_HOME -Python $Python -TempRoot $Mock -Screens $Run -GeminiOnly -SoakTurns $Turns -SoakCadence 5
+$Metrics = Join-Path $Run 'continuity.csv'
+python tests/emulator/continuity-report.py $Metrics --turns $Turns
+node tests/lens-continuity.mjs --field $Metrics $Turns
+```
+
+當聽寫、手機處理或產生回答的過程跨過午夜，測試會比對本輪在手機建立的日期。隔天只問「我是說現在」時，需要從交接摘錄接回日本下雪的話題。結果包含續聽次數、畫面重新開啟、日期切換與模擬延遲，沒有問答內容。數字反映測試用畫面的行為，不能用來估算真實 Gemini 的回覆速度。
+
 ### 靜態網站和工坊工具
 
 - 只發布 `web/` 內的靜態頁面與媒體。安裝包另放 GitHub Releases。網站主頁見 [LIFE-OS 安裝指南](https://dev.life-os.work/pub/chatgpt-gallery/suixing-gg6vb1pgf6sap2op/)。

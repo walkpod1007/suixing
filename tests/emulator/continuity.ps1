@@ -27,20 +27,17 @@ $permits=0;$reopens=0;$lastDay='';$boundaries=0
 for($round=1;$round -le $SoakTurns;$round++){
   $roundClock=[Diagnostics.Stopwatch]::StartNew()
   $id=11000+$round
-  $day=(Invoke-AvdCommand @('shell','date','+%F')).Trim()
-  $nextDay=$lastDay -ne '' -and $day -ne $lastDay
-  if($nextDay){$boundaries++}
-  $lastDay=$day
-  $pattern=if($round -eq 1){'first'}elseif($nextDay){'midnight'}elseif($round%29 -eq 0){'title'}elseif($round%13 -eq 0){'card'}elseif($round%7 -eq 0){'pause'}else{'follow'}
+  $beginDay=(Invoke-AvdCommand @('shell','date','+%F')).Trim()
+  $newDateVisible=$lastDay -ne '' -and $beginDay -ne $lastDay
+  $pattern=if($round -eq 1){'first'}elseif($newDateVisible){'midnight'}elseif($round%29 -eq 0){'title'}elseif($round%13 -eq 0){'card'}elseif($round%7 -eq 0){'pause'}else{'follow'}
   $q='我是說現在。'
   $expect='同一個對話，問的是日本目前有沒有下雪。'
   if($pattern -eq 'first'){$q='日本有下雪嗎？';$expect='日本有些地區冬季會下雪。'}
-  if($pattern -eq 'midnight'){$q='日本有下雪嗎？';$expect='日本有些地區冬季會下雪。'}
   if($pattern -eq 'card'){$q='測試札幌的天氣圖。';$expect='札幌目前有雪。氣溫為攝氏 1.5 度。'}
   if($pattern -eq 'title'){$q='測試影片標題。';$expect='動物園的一天，示範頻道'}
   if($round -eq 2){Send-FixtureAction 'stress_rows'}
-  $reopened=$round%11 -eq 0 -and !$nextDay
-  if($reopened){Send-FixtureAction 'blank_window';$reopens++}
+  $blanked=$round%11 -eq 0 -and !$newDateVisible
+  if($blanked){Send-FixtureAction 'blank_window'}
   if($pattern -eq 'pause'){
     $f=Send-PanelMessage part $id '我是說'
     if(!$f.info.EndsWith('p') -or $f.r0 -ne '我是說'){throw "First phrase $round"}
@@ -70,6 +67,24 @@ for($round=1;$round -le $SoakTurns;$round++){
     if($kind -notin @('l','d','w') -or $timer.Elapsed.TotalSeconds -gt 82){throw "Read failed $round kind=$kind $(Read-FieldGemini)"}
   }while($kind -ne 'd')
   $replyMs=$timer.ElapsedMilliseconds
+  # Dictation may start before midnight, while the Android turn starts after it.
+  # Use the stored turn date if this exchange straddled the date boundary.
+  $endDay=(Invoke-AvdCommand @('shell','date','+%F')).Trim()
+  $day=$beginDay
+  if($endDay -ne $beginDay){
+    $day=[regex]::Match((Read-FieldEndpoint 'history_last_day'),'value=(\d{4}-\d{2}-\d{2})').Groups[1].Value
+    if($day -notin @($beginDay,$endDay)){throw "Invalid saved day at turn $round"}
+  }
+  $nextDay=$lastDay -ne '' -and $day -ne $lastDay
+  $lastDay=$day
+  if($nextDay){
+    $boundaries++
+    # Do not supply the topic again. The fixture must find it in the handoff.
+    if($q -eq '我是說現在。'){$expect='交接後仍記得日本下雪。'}
+    if($day -eq $endDay -and (Read-FieldEndpoint 'history_day') -notmatch 'value=named_1\b'){throw "Wrong day title at turn $round"}
+  }
+  $reopened=$blanked -and !$nextDay
+  if($reopened){$reopens++}
   if(($f.r0+$f.r1+$f.r2+$f.r3+$f.r4).Trim() -cne $expect){throw "Context mismatch $round"}
   if($pattern -eq 'pause'){
     $retry=Send-PanelMessage commit (200000+$id)
@@ -87,9 +102,10 @@ for($round=1;$round -le $SoakTurns;$round++){
   }
   $permits++
   $status=Read-FieldGemini
-  if($status -notmatch "submitted=$round returned=$round " -or $status -notmatch "continued=$($round-1-$boundaries) saved=$round " -or $status -notmatch 'storageError=false'){throw "Duplicate submission or history $round $status"}
+  if($status -notmatch "submitted=$round returned=$round " -or $status -notmatch "continued=$($round-1-$boundaries) saved=$round rollovers=$boundaries storageError=false"){throw "Duplicate submission or history $round $status"}
   $pss=if($round -eq 1 -or $round%10 -eq 0 -or $round -eq $SoakTurns){Read-DemoPss}else{0}
-  [pscustomobject]@{round=$round;type=$pattern;elapsedMs=$runClock.ElapsedMilliseconds;afterSendMs=$replyMs;readback=$reopened;stream=$stream;pssKb=$pss;permits=$permits} | Export-Csv -LiteralPath $progressFile -Append -Encoding utf8
+  $event=if($nextDay){'midnight'}else{$pattern}
+  [pscustomobject]@{round=$round;type=$event;elapsedMs=$runClock.ElapsedMilliseconds;afterSendMs=$replyMs;readback=$reopened;stream=$stream;pssKb=$pss;permits=$permits} | Export-Csv -LiteralPath $progressFile -Append -Encoding utf8
   if($round%10 -eq 0 -or $round -eq $SoakTurns){Write-Host "Validated round $round, opens $reopens, memory $pss KiB, total $($runClock.Elapsed)"}
   $left=($SoakCadence*1000)-$roundClock.ElapsedMilliseconds
   if($round -lt $SoakTurns -and $left -gt 0){Start-Sleep -Milliseconds $left}

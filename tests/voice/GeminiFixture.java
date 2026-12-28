@@ -197,16 +197,22 @@ public final class GeminiFixture extends Activity {
       },530);
       return;
     }
+    // Previous questions in the handoff may establish a topic, but they are
+    // not the request we are answering now.
+    String divider="\n這次的問題是\n";
+    int cut=q.lastIndexOf(divider);
+    String current=cut<0?q:q.substring(cut+divider.length());
+    String context=cut<0?"":q.substring(0,cut);
     if(q.contains("日本")&&q.contains("下雪"))topic="日本下雪";
-    boolean restored=q.contains("以下是較早的問答摘錄");
-    String s=q.contains("那四個字最後兩個字")?"收到":q.contains("我說現在")||q.contains("我是說現在")?
+    boolean restored=context.contains("以下是較早的問答摘錄")&&context.contains("日本")&&context.contains("下雪");
+    String s=current.contains("那四個字最後兩個字")?"收到":current.contains("我說現在")||current.contains("我是說現在")?
         (topic.isEmpty()?"失去上文":restored?"交接後仍記得日本下雪。":"同一個對話，問的是日本目前有沒有下雪。"):
-        q.contains("請只回答這四個字")?"鏡片收到":q.contains("前兩個字")?"鏡片":
-        q.contains("日本")?"日本有些地區冬季會下雪。":"測試回答。";
+        current.contains("請只回答這四個字")?"鏡片收到":current.contains("前兩個字")?"鏡片":
+        current.contains("日本")?"日本有些地區冬季會下雪。":"測試回答。";
     Runnable finish=()->{
       answer.setText(s);
       // Mirror the standalone actions row used by Pixel and the older inline variant.
-      LinearLayout target=q.contains("我是說現在")?content:box(history,R.id.assistant_robin_message_content_actions_section);
+      LinearLayout target=current.contains("我是說現在")?content:box(history,R.id.assistant_robin_message_content_actions_section);
       label(target,R.id.assistant_robin_message_content_actions_options_copy_content,"複製");
     };
     if(immediate)finish.run();else answer.postDelayed(finish,420);

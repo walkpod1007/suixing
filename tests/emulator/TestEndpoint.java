@@ -142,6 +142,12 @@ public final class TestEndpoint extends ContentProvider {
           }
           value=good?"verified":"wrong";
         }
+        if(method.equals("history_last_day")){
+          // Expose only the date of a synthetic turn, not its question or answer.
+          // lastGlasses() deliberately excludes yesterday after midnight.
+          TalkStore.Page page=store.page(Long.MAX_VALUE,t+5);
+          value=page.rows.isEmpty()?"empty":Talk.day(page.rows.get(0).at);
+        }
         if(method.equals("history_count"))value=Integer.toString(store.page(Long.MAX_VALUE,t+5).count);
         b.putString("value",value);
       }catch(Exception ex){b.putString("value","failed_"+ex.getClass().getSimpleName());}finally{Binder.restoreCallingIdentity(id);}
