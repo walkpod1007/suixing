@@ -1,0 +1,29 @@
+{
+  "id": "dev.fixture.turn",
+  "name": "隨行導航",
+  "version_name": "1.1.0",
+  "version": 2,
+  "min_api": 4,
+  "data_version": 1,
+  "description": "請先在 Spare 接上手機的隨行 Agent。經手機顯示 Google Maps 步行轉向、距離與路名。導航中保持亮屏，單擊切換重點。請遵守路標，勿在駕駛時使用。",
+  "permissions": ["agent","screen"],
+  "requests": [
+    {"name":"route","kind":"agent","path":"turn/{arg}","method":"GET","fields":{"dir":"dir","dist":"dist","road":"road","turn":"turn","mode":"mode","ttl":"ttl","tag":"tag"}}
+  ],
+  "ui": [
+    {"id":"g_pause","type":"image","src":"pause.png","x":67,"y":76,"w":44,"h":44},
+    {"id":"g_straight","type":"image","src":"straight.png","x":51,"y":60,"w":76,"h":76,"hidden":true},
+    {"id":"g_left","type":"image","src":"left.png","x":45,"y":54,"w":88,"h":88,"hidden":true},
+    {"id":"g_right","type":"image","src":"right.png","x":45,"y":54,"w":88,"h":88,"hidden":true},
+    {"id":"g_stayleft","type":"image","src":"stayleft.png","x":53,"y":62,"w":72,"h":72,"hidden":true},
+    {"id":"g_stayright","type":"image","src":"stayright.png","x":53,"y":62,"w":72,"h":72,"hidden":true},
+    {"id":"g_uturn","type":"image","src":"uturn.png","x":53,"y":62,"w":72,"h":72,"hidden":true},
+    {"id":"g_circle","type":"image","src":"circle.png","x":64,"y":73,"w":50,"h":50,"hidden":true},
+    {"id":"g_pin","type":"image","src":"pin.png","x":63,"y":72,"w":52,"h":52,"hidden":true},
+    {"id":"source","type":"text","x":10,"y":151,"w":154,"h":27,"size":17,"align":"center","gray":255,"text":"Google Maps","hidden":true},
+    {"id":"rule","type":"rect","x":170,"y":24,"w":2,"h":148,"gray":77},
+    {"id":"label","type":"text","x":194,"y":13,"w":332,"h":39,"size":25,"bold":true,"align":"left","gray":172,"text":"隨行導航"},
+    {"id":"big","type":"text","x":194,"y":54,"w":332,"h":82,"size":56,"bold":true,"align":"left","gray":255,"text":"連線中"},
+    {"id":"roadline","type":"text","x":194,"y":140,"w":332,"h":42,"size":26,"align":"left","gray":206,"text":"正在確認手機連線"}
+  ]
+}

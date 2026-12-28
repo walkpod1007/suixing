@@ -1,0 +1,10 @@
+OpenCC 1.4.2 dictionary data
+Copyright Carbo Kuo and the OpenCC contributors
+https://github.com/BYVoid/OpenCC
+Licensed under Apache License 2.0. The full text is in LICENSE.txt.
+
+The Field app uses the OpenCC data already bundled in LIFE-OS live-ai-hud.
+Modified for Android by extracting the first candidate into tab-separated
+normalization, Simplified to Traditional, Taiwan variant and Taiwan phrase
+tables. The conversion code is local to Field. No OpenCC server is used.
+See android/tools/pack-opencc.mjs for the change and source table names.

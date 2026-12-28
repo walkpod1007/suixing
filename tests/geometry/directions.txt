@@ -1,0 +1,31 @@
+connect 1
+open
+tick 160
+reply tag=1 info=00000000300080001n r0=示範·步行 r1=右轉 r2=120公尺 r3=示範路 r4=單擊看進度·雙擊提問
+tick 200
+shot right
+click
+tick 1160
+reply tag=10 info=00000000300080001n r0=示範·進度 r1=右轉120公尺 r2=全程剩餘450公尺 r3=第1/4段·0% r4=單擊看路名·雙擊提問
+tick 110
+shot progress
+click
+tick 1300
+reply tag=12 info=00000000100080001n r0=示範·步行 r1=直行 r2=200公尺 r3=光明大道 r4=單擊看進度·雙擊提問
+tick 180
+shot straight
+tick 1040
+reply tag=16 info=00000000200080001n r0=示範·步行 r1=左轉 r2=80公尺 r3=河岸街 r4=單擊看進度·雙擊提問
+tick 100
+shot left
+tick 1150
+reply tag=20 info=00000000700080001n r0=示範·步行 r1=第2出口 r2=50公尺 r3=向陽圓環 r4=單擊看進度·雙擊提問
+tick 150
+shot circle
+tick 1020
+reply tag=24 info=00000000800080001n r0=示範·步行 r1=已抵達 r2= r3=請確認所在位置 r4=單擊看進度·雙擊提問
+tick 160
+shot arrived
+tick 3200
+shot lost
+close

@@ -1,0 +1,109 @@
+package com.dog3c.field;
+
+import java.util.*;
+import static com.dog3c.field.PhoneTest.check;
+
+final class TalkTest {
+  static void run()throws Exception{
+    long now=1800000000000L;
+    Talk.Pair first=new Talk.Pair(now-60000,"日本有下雪嗎？","日本冬天部分地區會下雪。",true);
+    String correction="不是啦，我是說現在。";
+    Talk.Pair loaded=Talk.Pair.unpack(first.at,first.pack());
+    check(loaded.at==first.at&&first.question.equals(loaded.question)&&first.answer.equals(loaded.answer)&&loaded.glasses,"lossless storage");
+    Talk.Plan before=new Talk.Plan(List.of(first),1200,correction,false,now);
+    check(!before.fresh()&&before.prompt(correction,true).equals(correction),"same Gemini conversation, submit only correction");
+    Calendar clock=Calendar.getInstance();
+    clock.clear();clock.set(2026,11,26,0,0,0);long midnight=clock.getTimeInMillis();
+    Talk.Pair yesterday=new Talk.Pair(midnight-500,"上一晚的問題","昨天的回答",true);
+    Talk.Plan today=new Talk.Plan(List.of(yesterday),123,correction,false,midnight+200);
+    check(today.fresh()&&today.newDay&&today.prompt(correction,true).contains(yesterday.answer),"first turn after local midnight includes handover");
+    Talk.Pair morning=new Talk.Pair(midnight+100,"今天的第一句","今天的第一次回答",true);
+    Talk.Plan evening=new Talk.Plan(List.of(yesterday,morning),1234,correction,false,midnight+20*60*60*1000L);
+    check(!evening.newDay&&!evening.fresh()&&evening.prompt(correction,true).equals(correction),"same day after a long sleep reuses the original conversation");
+    check(Talk.day(midnight-1).equals("2026-12-25")&&Talk.day(midnight).equals("2026-12-26"),"local date key");
+    check(Talk.title(today.day,1).equals("隨行 12/26")&&Talk.title(today.day,2).equals("隨行 12/26 · 2"),"one daily name with an explicit continuation suffix");
+    LensReader.Turn inProgress=new LensReader.Turn("92","剛剛的雪況呢？");
+    long tomorrow=System.currentTimeMillis()+36*60*60*1000L;
+    check(!inProgress.available("0",tomorrow),"opening a different day must not show a previous question");
+    check(inProgress.available("92",tomorrow),"a live request started before midnight can still show its answer");
+    for(String input:List.of("一二三四五六七八九十一二三四終", "0123456789".repeat(24),
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(5),"b".repeat(119),"H".repeat(52),"m".repeat(45),
+        "我想從台北車站到 Songshan Airport，約幾分鐘？","明天的天氣會不會下雪呢？".repeat(7),
+        "Here is the forecast for Sapporo, Hokkaido, Japan. 1.5 °C", "日本🇯🇵台灣🇹🇼".repeat(12))){
+      List<String> dense=LensReader.wrap(input,true);
+      check(String.join("",dense).equals(input),"all glyphs survive dense page wrapping");
+      for(String line:dense)check(line.codePoints().map(n->LensReader.width(n,true)).sum()<=LensReader.LINE_PX
+          &&line.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=63,"dense width and bytes");
+      List<String> wrapped=LensReader.wrap(input);
+      check(String.join("",wrapped).equals(input),"no dropped letters at mixed-script boundaries");
+      for(String line:wrapped){
+        int pixels=line.codePoints().map(LensReader::width).sum();
+        check(pixels<=LensReader.LINE_PX&&!line.isEmpty()&&line.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<=63,
+          "Spare font width and byte budget");
+      }
+    }
+    check(LensReader.wrap("一二三四五六七八九十一二三四終").size()==1,"15 Han glyphs fit");
+    check(LensReader.wrap("一二三四五六七八九十一二三四終。").get(1).equals("終。"),"Chinese punctuation stays with previous glyph");
+    check(LensReader.wrap("札幌車站周邊有賣熱飲的 Sapporo").get(1).equals("Sapporo"),"avoid splitting an English word");
+    check(LensReader.wrap("字".repeat(100),true).size()==5,"100 CJK glyphs on five rows");
+    for(String q:List.of("開始步行","導航到台北車站","打開 Google 地圖","結束對話","記筆記 牛奶")){
+      LensReader.Turn quiet=new LensReader.Turn("7",q,true);quiet.complete("好",false);quiet.view(0,true);
+      check(!quiet.allowNext("7"),"no auto-listening after an explicit action");
+    }
+    String rebuilt=before.prompt(correction,false);
+    check(rebuilt.indexOf("日本有下雪嗎")>=0&&rebuilt.endsWith(correction),"restored Japanese snowfall context");
+    check(!rebuilt.contains("MiniMax")&&!rebuilt.contains("Google Maps"),"no unrelated categories");
+    check(Talk.prose("**回覆**\n1. 苹果\n2. 天气",true).equals("回覆\n蘋果\n天氣"),"remove list formatting, localize");
+    check(Talk.prose("東京駅",false).equals("東京駅"),"preserve translation");
+    List<String> output=new ArrayList<>();
+    Talk.Stream live=new Talk.Stream(output::add,true);
+    live.observe("尚在產生的內容",1);
+    live.observe("正在思考…",801);
+    live.observe("這句還在改。",1700);
+    live.observe("今天有雪。",1820);
+    live.observe("今天有雪。气温约 3.5",2120);
+    check(output.isEmpty(),"no spinner, draft or unstable text on the lens");
+    live.observe("今天有雪。气温约 3.5 度。",2450);
+    check(output.equals(List.of("今天有雪。")),"stable first sentence even before rich result actions");
+    live.observe("今天有雪。气温约 3.5 度。",3250);
+    live.finish("今天有雪。氣溫約 3.5 度。");
+    check(output.equals(List.of("今天有雪。","氣溫約 3.5 度。")),"no replay or premature decimal split");
+    live.finish("更新後的答案。");
+    check(output.get(2).equals("\n更正　更新後的答案。"),"replace a revised answer explicitly");
+    output.clear();
+    Talk.Stream label=new Talk.Stream(output::add,true);
+    label.observe("正在載入…",0);label.observe("正在載入…",3000);
+    label.observe("動物園",4000);label.observe("動物園",6390);
+    check(output.isEmpty(),"skip waiting and unstable media title");
+    label.observe("動物園",6700);
+    check(output.equals(List.of("動物園")),"stable title appears before player finishes");
+    label.finish("動物園的動物");
+    check(output.equals(List.of("動物園","的動物")),"media preview appends only the new tail");
+    output.clear();
+    Talk.Stream translated=new Talk.Stream(output::add,false);
+    translated.observe("東京駅に",1);translated.finish("東京駅に着きました。");
+    check(output.equals(List.of("東京駅に着きました。")),"non-Chinese output stays intact");
+    Talk.Pair expired=new Talk.Pair(now-Talk.KEEP_MS,"outdated","ancient",false);
+    Talk.Pair future=new Talk.Pair(now+1,"future","forthcoming",false);
+    Talk.Pair within=new Talk.Pair(now-Talk.KEEP_MS+1,"保留","七天內",true);
+    Talk.Plan window=new Talk.Plan(Arrays.asList(expired,within,first,future),100,correction,false,now);
+    check(window.recent.size()==2&&window.handoff().contains("保留")&&!window.handoff().contains("outdated")&&!window.handoff().contains("future"),"exact seven-day rolling boundary");
+    Talk.Plan limit=new Talk.Plan(List.of(first),Talk.LIMIT-Talk.RESERVE-Talk.estimate(correction),correction,false,now);
+    check(limit.fresh()&&limit.rollover&&limit.prompt(correction,true).contains(first.question),"automatic handover");
+    Talk.Plan under=new Talk.Plan(List.of(first),Talk.LIMIT-Talk.RESERVE-Talk.estimate(correction)-1,correction,false,now);
+    check(!under.fresh()&&!under.rollover,"handover threshold");
+    Talk.Plan manual=new Talk.Plan(List.of(first),12,correction,true,now);
+    check(manual.fresh()&&!manual.rollover&&manual.prompt(correction,true).contains(first.answer),"manual handover");
+    Talk.Plan empty=new Talk.Plan(List.of(),0,correction,false,now);
+    check(empty.fresh()&&!empty.prompt(correction,true).contains(first.answer),"fresh start");
+    List<Talk.Pair> many=new ArrayList<>();int units=0;
+    for(int i=0;i<130;i++){
+      Talk.Pair p=new Talk.Pair(now-20000+i,"問第"+i+"次"+"😀".repeat(300),"答覆第"+i+"次"+"完整中文".repeat(400),true);
+      many.add(p);units+=Talk.estimate(p.question)+Talk.estimate(p.answer);
+    }
+    Talk.Plan big=new Talk.Plan(many,units,correction,false,now);
+    String carry=big.handoff();
+    check(units>200000&&big.rollover&&carry.length()<=Talk.MEMORY&&carry.contains("問第129次")&&!carry.contains("問第0次"),"long simulated chat, bounded latest handoff");
+    check(java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(carry),"no split surrogates");
+  }
+}

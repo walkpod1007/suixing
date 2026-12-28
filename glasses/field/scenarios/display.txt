@@ -1,0 +1,18 @@
+connect 1
+clock 495
+open
+tick 80
+reply tag=1 info=00000000000000000i r0= r1= r2= r3= r4=
+tick 1320
+reply ack=1
+tick 1350
+data 0 relay=98025
+tick 100
+reply tag=1980250001 info=98025000100020001d r0=明天早上九點，在札幌車站北口碰面。 r1=記得帶上雨傘和暖暖包。 r2=抵達後沿著地下通道往大通公園走， r3=再找間安靜的小店吃早餐。 r4=這是從手機送來的文字。
+tick 600
+shot cast
+tick 7750
+reply tag=980250003 info=98025000200020001d r0=轉動表冠就能回到上一頁。 r1= r2= r3= r4=
+tick 1100
+shot last
+close

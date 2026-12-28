@@ -1,0 +1,23 @@
+<resources>
+  <item type="id" name="assistant_robin_main_activity"/>
+  <item type="id" name="assistant_robin_conversation_container"/>
+  <item type="id" name="assistant_robin_chat_input_container"/>
+  <item type="id" name="assistant_robin_chat_compose_toolbar"/>
+  <item type="id" name="assistant_robin_threads_rename_dialog_edit_text"/>
+  <item type="id" name="assistant_robin_side_nav_host_drawer_container"/>
+  <item type="id" name="thread_item"/>
+  <item type="id" name="assistant_robin_input_collapsed_text_half_sheet"/>
+  <item type="id" name="assistant_robin_input_send_button_compose"/>
+  <item type="id" name="assistant_robin_stop_icon_button_compose"/>
+  <item type="id" name="assistant_robin_user_message_text"/>
+  <item type="id" name="assistant_robin_text"/>
+  <item type="id" name="assistant_robin_chat_history_list"/>
+  <item type="id" name="assistant_robin_zero_state_content_sheet"/>
+  <item type="id" name="assistant_robin_user_message_container"/>
+  <item type="id" name="assistant_robin_content_message_container"/>
+  <item type="id" name="assistant_robin_message_content"/>
+  <item type="id" name="assistant_robin_message_content_actions_section"/>
+  <item type="id" name="assistant_robin_lr26_thinking_indicator"/>
+  <item type="id" name="assistant_eml_card_container"/>
+  <item type="id" name="assistant_robin_message_content_actions_options_copy_content"/>
+</resources>

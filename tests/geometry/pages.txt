@@ -1,0 +1,27 @@
+connect 1
+open
+tick 120
+reply tag=1 info=00092000200060002d r0=一二三四五六七八九十一二三四五六七八九終 r1=01234567890123456789012345678! r2=ABCDEFGHIJKLMNOPQRSTUVXYZ r3=1234! r4=xxxxxxxxxxxxxxxxxxxxxxxxxxxxx!
+tick 220
+shot page2
+crown 1
+tick 1400
+reply tag=1000920004 info=00092000300060002d r0=00000000000000000000000000000! r1=HHHHHHHHHHHHHHHHHHHHHHHH r2=HHHHH! r3=WWWWWWWWWWWWWW! r4=我想請問明天札幌有下雪的機會嗎
+tick 220
+shot page3
+crown 1
+tick 1400
+reply tag=920005 info=00092000400060002d r0=漢字一二三四五六七八九十甲乙丙 r1=bbbbbbbbbbbbbbbbbbbbbbbbbbbbb! r2=現在從東京搭火車到札幌要幾小時 r3=請只用台灣的繁體中文簡短地回答 r4=經過中山北路然後向右轉進入民權東路二段
+tick 220
+shot page4
+crown 1
+tick 1400
+reply tag=1000920006 info=00092000500060002d r0=我剛才說的那個地方今天還會繼續下雪嗎？ r1=腳踏車停放在這裡的時候要先記得上鎖。 r2=11111111111111111111111111111111111 r3=! r4=MMWMWMWMWMWMWMWMWMWM!
+tick 220
+shot page5
+crown 1
+tick 1400
+reply tag=920007 info=00092000600060002d r0=01234567890123456789012345678901234 r1=! r2= r3= r4=
+tick 220
+shot page6
+close

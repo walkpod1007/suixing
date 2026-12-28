@@ -1,0 +1,23 @@
+Field offline interpretation
+This application performs local neural machine translation with the following pinned components.
+
+Japanese to Chinese, MarianMT from shun89/opus-mt-ja-zh.
+https://huggingface.co/shun89/opus-mt-ja-zh
+INT8 ONNX exports by itorr/NowSub, https://huggingface.co/itorr/nowsub-models
+See ja/NOTICE.txt and the Apache 2.0 license in ja/LICENSE.txt.
+
+English to Chinese, OPUS-MT by the Helsinki-NLP contributors, Apache 2.0.
+https://huggingface.co/Helsinki-NLP/opus-mt-en-zh
+Quantized ONNX exports by Xenova, https://huggingface.co/Xenova/opus-mt-en-zh
+The Apache 2.0 license in ja/LICENSE.txt also accompanies this model.
+
+The upstream graphs are unmodified. Field converts the two SentencePiece dictionaries
+and token maps to compact binary dictionaries at build time, normalizes input text,
+and converts the Chinese output to Traditional characters with OpenCC.
+Model revisions, public URLs and checksums are in android/translation/sources.json.
+
+Microsoft ONNX Runtime Android 1.22.0. The original CPU libraries are distributed
+with ort-LICENSE and ort-ThirdPartyNotices.txt in the APK.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+
+These files contain no recognition transcripts and do not require a service key.

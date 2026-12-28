@@ -1,0 +1,21 @@
+connect 1
+open
+tick 200
+reply tag=1 info=00000000000040000n r0=示範·步行 r1=隨行導航 r2=雙擊說「導航到…」 r3=請看Pixel確認 r4=雙擊可提問
+tick 200
+shot input
+tick 1000
+reply tag=8 info=00000000000040000n r0=示範·步行 r1=確認目的地 r2=在手機規劃步行路線 r3=請看Pixel確認 r4=雙擊可提問
+tick 200
+shot confirm
+tick 1000
+reply tag=12 info=00000000000040000n r0=示範·步行 r1=路線已備妥 r2=核對後說「開始步行」 r3=請看Pixel確認 r4=雙擊可提問
+tick 200
+shot ready
+tick 1000
+reply tag=16 info=00000000300080001n r0=示範·步行 r1=右轉 r2=120公尺 r3=示範路 r4=單擊看進度·雙擊提問
+tick 200
+shot guide
+tick 3500
+shot stale
+close

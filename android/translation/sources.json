@@ -1,0 +1,67 @@
+[
+  {
+    "file": "ja/encoder.onnx",
+    "url": "https://huggingface.co/itorr/nowsub-models/resolve/b40d74821d4b7fc4ba4cc7a3ec0e8b0f08c6c1c8/ja-zh/encoder_model.onnx",
+    "sha256": "53947d449e874d9bebbb4ab82c95f2617438af46a94f5c7bf17805a24ada7f5a"
+  },
+  {
+    "file": "ja/decoder.onnx",
+    "url": "https://huggingface.co/itorr/nowsub-models/resolve/b40d74821d4b7fc4ba4cc7a3ec0e8b0f08c6c1c8/ja-zh/decoder_model.onnx",
+    "sha256": "209264b3d7b43e19ee479d13305f69a00732ac7effcd3ea75ba67425e2858c8b"
+  },
+  {
+    "file": "ja/source.spm",
+    "url": "https://huggingface.co/shun89/opus-mt-ja-zh/resolve/0728b51b9be02330f7bce262a4d47f611fd3a2a4/source.spm",
+    "sha256": "25103859c8bbbe317e69b07551c55c53dc7943eebf078c56fbf5bc7f96d63289"
+  },
+  {
+    "file": "ja/vocab.json",
+    "url": "https://huggingface.co/shun89/opus-mt-ja-zh/resolve/0728b51b9be02330f7bce262a4d47f611fd3a2a4/vocab.json",
+    "sha256": "c85719669d5888c2ff300bf97c33168bc2e9e1821bbf1fa52f912eea07e69e58"
+  },
+  {
+    "file": "ja/NOTICE.txt",
+    "url": "https://huggingface.co/itorr/nowsub-models/resolve/b40d74821d4b7fc4ba4cc7a3ec0e8b0f08c6c1c8/NOTICE.txt",
+    "sha256": "d417dc6b7a5cfcf32d0948dace1bb379b7814a755cce936b4d9669c9f33cc6e8"
+  },
+  {
+    "file": "ja/LICENSE.txt",
+    "url": "https://huggingface.co/itorr/nowsub-models/resolve/b40d74821d4b7fc4ba4cc7a3ec0e8b0f08c6c1c8/LICENSE.txt",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "file": "en/encoder.onnx",
+    "url": "https://huggingface.co/Xenova/opus-mt-en-zh/resolve/046f55aec303cdee3e0318604406d4df20f1e8ea/onnx/encoder_model_quantized.onnx",
+    "sha256": "d3b7912bf6a9bd27e4c074c2df91d4ff3d5b4bc5f7f6c8d7cc9c805c98fbafee"
+  },
+  {
+    "file": "en/decoderFlat.onnx",
+    "url": "https://huggingface.co/Xenova/opus-mt-en-zh/resolve/046f55aec303cdee3e0318604406d4df20f1e8ea/onnx/decoder_model_quantized.onnx",
+    "sha256": "2c66a3981099b40edbb3a0d65e015d05964d42fecb9780f8422776eff5939112"
+  },
+  {
+    "file": "en/source.spm",
+    "url": "https://huggingface.co/Xenova/opus-mt-en-zh/resolve/046f55aec303cdee3e0318604406d4df20f1e8ea/source.spm",
+    "sha256": "5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8"
+  },
+  {
+    "file": "en/vocab.json",
+    "url": "https://huggingface.co/Xenova/opus-mt-en-zh/resolve/046f55aec303cdee3e0318604406d4df20f1e8ea/vocab.json",
+    "sha256": "22c957348eed495ee925afc40a36da3e387c8a34a734c8486967c2dca271613e"
+  },
+  {
+    "file": "ort.aar",
+    "url": "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.22.0/onnxruntime-android-1.22.0.aar",
+    "sha256": "04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2"
+  },
+  {
+    "file": "ort-LICENSE",
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/LICENSE",
+    "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+  },
+  {
+    "file": "ort-ThirdPartyNotices.txt",
+    "url": "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/ThirdPartyNotices.txt",
+    "sha256": "e9e90971a8e75a9a8ac0c6412e29c1202d079998389915aa485f46c816c3b4cc"
+  }
+]

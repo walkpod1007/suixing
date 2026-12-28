@@ -1,0 +1,123 @@
+{
+ "id": "dev.fixture.caption",
+ "name": "隨行字幕",
+ "version_name": "0.3.1",
+ "version": 3,
+ "min_api": 4,
+ "data_version": 1,
+ "description": "接收 Spare 即時字幕。確認手機已同意後，逐句顯示原文與繁中譯文。單擊停止串接，原生字幕需另行關閉。",
+ "permissions": [
+  "captions",
+  "screen",
+  "keys",
+  "agent"
+ ],
+ "requests": [
+  {
+   "name": "subtitles",
+   "kind": "captions_subscribe"
+  },
+  {
+   "name": "interpret",
+   "kind": "agent",
+   "path": "caption/part",
+   "method": "POST",
+   "fields": {
+    "tag": "tag",
+    "info": "info",
+    "r0": "r0",
+    "r1": "r1",
+    "r2": "r2",
+    "r3": "r3",
+    "r4": "r4"
+   }
+  },
+  {
+   "name": "endlink",
+   "kind": "agent",
+   "path": "caption/end",
+   "method": "POST",
+   "fields": {
+    "info": "info"
+   }
+  },
+  {
+   "name": "probe",
+   "kind": "agent",
+   "path": "caption/ready/{arg}",
+   "method": "GET",
+   "fields": {
+    "allow": "allow",
+    "lang": "lang",
+    "pack": "pack"
+   }
+  }
+ ],
+ "ui": [
+  {
+   "id": "row0",
+   "type": "text",
+   "x": 14,
+   "y": 3,
+   "w": 512,
+   "h": 33,
+   "size": 18,
+   "align": "left",
+   "bold": false,
+   "gray": 190,
+   "text": ""
+  },
+  {
+   "id": "row1",
+   "type": "text",
+   "x": 14,
+   "y": 36,
+   "w": 512,
+   "h": 33,
+   "size": 18,
+   "align": "left",
+   "bold": false,
+   "gray": 252,
+   "text": ""
+  },
+  {
+   "id": "row2",
+   "type": "text",
+   "x": 14,
+   "y": 69,
+   "w": 512,
+   "h": 33,
+   "size": 18,
+   "align": "left",
+   "bold": false,
+   "gray": 252,
+   "text": ""
+  },
+  {
+   "id": "row3",
+   "type": "text",
+   "x": 14,
+   "y": 102,
+   "w": 512,
+   "h": 33,
+   "size": 18,
+   "align": "left",
+   "bold": false,
+   "gray": 252,
+   "text": ""
+  },
+  {
+   "id": "row4",
+   "type": "text",
+   "x": 14,
+   "y": 135,
+   "w": 512,
+   "h": 33,
+   "size": 18,
+   "align": "left",
+   "bold": false,
+   "gray": 171,
+   "text": ""
+  }
+ ]
+}

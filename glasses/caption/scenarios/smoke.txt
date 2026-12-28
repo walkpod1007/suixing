@@ -1,0 +1,29 @@
+connect 1
+open
+tick 400
+shot ready
+dblclick
+tick 200
+reply allow=26441 lang=ja pack=2
+tick 1450
+reply st=on
+tick 1500
+data 0 n=0 cap=東京駅はどこですか？
+tick 450
+shot source
+reply tag=a東京駅 info=99999000100000000s
+tick 1200
+reply tag=BUOsMyk` info=99999000100060001b r0=東京駅はどこですか？ r1=東京車站在哪裡？ r2= r3= r4=原文字幕
+tick 400
+shot japanese
+data 0 n=0 cap=東京駅はどこですか？ tr=舊字幕
+tick 900
+data 0 n=1 cap=ありがとう
+tick 300
+reply tag=Ab.lNf info=99999000200060001b r0=ありがとう r1=謝謝 r2= r3= r4=原文字幕
+tick 400
+shot next
+click
+tick 2300
+shot end
+close

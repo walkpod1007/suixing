@@ -1,0 +1,11 @@
+connect 1
+open
+tick 80
+reply tag=1 info=00000000000000000i r0= r1= r2= r3= r4=
+tick 260
+shot standby
+tick 2400
+dblclick
+tick 1420
+shot mic
+close

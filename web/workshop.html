@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>準備眼鏡小程式｜隨行 Suixing</title>
+<link rel="icon" href="glasses.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="kit.js"></script>
+<script defer src="workshop.js"></script>
+<style>
+body{background:#f4f7f2}
+.builder{max-width:945px;padding:72px 0}
+.builder h1{font-size:clamp(31px,5.3vw,55px);line-height:1.25}
+.builder h2{font-size:25px;margin-bottom:15px}
+.builder p{max-width:48em;margin-bottom:13px}
+.builder ul,.builder ol{margin-top:14px}
+.builder code{font-size:.94em}
+.builder label{font-weight:700;display:block;margin:17px 0 6px}
+.builder input,.builder select{border:1px solid #abbfb0;background:white;display:block;border-radius:10px;color:#193427;width:100%;min-height:50px;padding:10px 12px}
+.builder input{font-family:var(--mono)}
+.builder .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:start;margin-top:40px}
+#pack{background:white;box-shadow:0 14px 42px -26px #19522f44;border-radius:23px;border:1px solid #d5e3d8;padding:28px 30px}
+#pack button{margin-top:18px;width:100%;font-size:16px}
+#pack p{font-size:14px;line-height:1.7;margin:12px 0 0}
+#pack #result{color:#06643d;font-weight:650}
+#pack #result.error{color:#96330e}
+#output{padding:16px;background:#e6f3ea;border-radius:14px;margin-top:18px}
+#output textarea{resize:vertical;display:block;width:100%;padding:10px;height:12em;font:13px/1.6 var(--mono);border:1px solid #9baea4;border-radius:8px;margin-top:10px}
+#output button{margin:9px 0 0;padding:8px;border:1px solid #92b9a4;border-radius:8px;background:white;font-size:14px}
+.toolgrid li{margin-top:10px}.toolgrid h2{margin-top:12px}
+.builder details{margin-top:40px;border-top:1px solid #d1e0d6;padding:14px 0}
+@media(max-width:800px){.builder{padding:44px 0}.builder .toolgrid{grid-template-columns:1fr;gap:28px;margin-top:22px}#pack{padding:23px}}
+</style>
+</head>
+<body>
+<header><nav class="wrap topnav" aria-label="主選單"><a class="brand" href="index.html"><img alt="" src="glasses.svg" width="46" height="46"><strong>隨行</strong><span>Suixing</span></a>
+<a href="index.html#workshop" class="repo">← 回安裝教學</a></nav></header>
+<main class="wrap builder">
+<div class="eyebrow">SUIXING　/　SPARESCRIPT</div>
+<h1>準備眼鏡小程式</h1>
+<p>從自己的 Spare 創意工坊專案複製 <code>app.json</code> 的 <code>id</code>，就能在這裡產生適用的設定檔。第一次安裝，先選「隨行」即可。</p>
+<div class="toolgrid">
+<form id="pack" autocomplete="off">
+<h2>選擇要裝的功能</h2>
+<label for="choice">眼鏡小程式</label>
+<select id="choice">
+<option value="field">隨行 · 全螢幕對話</option>
+<option value="caption">隨行字幕 · 日英翻譯</option>
+<option value="turn">隨行導航 · 獨立版</option>
+</select>
+<p id="note"></p>
+<label for="identity">工坊專案 ID</label>
+<input id="identity" type="text" placeholder="dev.你的代號.field" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="id-help result" required>
+<p id="id-help">只填自己的小程式 ID。請勿貼上任何金鑰、Git 位址或專屬開發者網址。輸入內容只在這一頁處理，不會傳到伺服器。</p>
+<button class="btn dark" id="generate" type="submit">產生 app.json</button>
+<p id="result" role="status" aria-live="polite"></p>
+<div id="output" hidden>
+<label for="file">選擇程式檔</label>
+<select id="file"><option>app.json</option><option>main.ss</option></select>
+<textarea id="contents" readonly spellcheck="false" autocapitalize="off" aria-label="產生的原始碼"></textarea>
+<button type="button" id="select-code">全選內容</button>
+<p id="selection" role="status">可用 Ctrl+C 或手機的複製功能，再貼回自己的專案。</p>
+</div>
+<noscript>需要 JavaScript 才能在本機產生檔案。也可自行從專案原始碼複製。</noscript>
+</form>
+<section>
+<h2>接下來怎麼裝？</h2>
+<ol>
+<li>從 <a href="https://github.com/walkpod1007/suixing/releases/tag/v1.0.1" data-kit>GitHub 發行頁</a> 下載 <code>Suixing-Workshop.zip</code>，把對應目錄內的 <code>main.ss</code>、圖示與附檔複製到你的工坊專案根目錄。將本頁產生的內容存成 <code>app.json</code>。保留工坊的工具和說明。</li>
+<li>依工坊的 <code>AGENTS.md</code> 檢查、編譯和模擬。私有庫可用 Git 或 <code>push_files</code> 提交。ZIP 本身不能直接安裝。</li>
+<li>建置通過後，用 <code>install_on_my_glasses</code> 安排測試，打開手機 Spare「創意工坊 → 開發者」確認安裝，無需公開上架。</li>
+<li>到手機「隨行 → 眼鏡連線 → 設定眼鏡小程式 ID」填入同一個 ID，再啟動眼鏡連線。</li>
+</ol>
+<a class="textlink" data-github href="https://github.com/walkpod1007/suixing/blob/main/docs/workshop.md">讀完整步驟與範例 ↗</a>
+</section>
+</div>
+<details open><summary>還沒有工坊帳號或專案？</summary>
+<p>你仍可使用手機和 Spare 內建問答視窗。需要全螢幕時，請從 Spare 的開發者頁連接自己的創意工坊，在可信任的開發環境使用 <code>create_app</code> 建立私人專案。建議英文代號為 <code>field</code>、<code>caption</code> 或 <code>turn</code>。每一個小程式要有自己的專案 ID。</p>
+<p><a href="https://github.com/owenc1122/spare-io/blob/main/workshop/AGENTS.md">工坊官方開發說明 ↗</a>　<a href="practice.html">先練習表冠 →</a></p></details>
+</main>
+</body>
+</html>

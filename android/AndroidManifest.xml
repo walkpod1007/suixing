@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dog3c.field" android:versionCode="37" android:versionName="1.0.1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
+  <uses-feature android:name="android.software.companion_device_setup" android:required="false"/>
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+  <queries>
+    <package android:name="com.google.android.apps.maps"/>
+    <package android:name="com.google.android.apps.bard"/>
+    <package android:name="com.google.android.youtube"/>
+    <package android:name="com.google.android.calendar"/>
+    <package android:name="com.google.android.GoogleCamera"/>
+    <package android:name="jp.naver.line.android"/>
+    <package android:name="com.google.android.deskclock"/>
+    <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+    <intent><action android:name="android.speech.tts.engine.TTS_SERVICE"/></intent>
+    <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+  </queries>
+  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="隨行" android:icon="@drawable/field_mark" android:theme="@android:style/Theme.Material.NoActionBar">
+    <service android:name=".TalkTile" android:label="隨行對話" android:icon="@drawable/glasses" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+      <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+    </service>
+    <service android:name=".LensAccess" android:label="隨行 · Gemini 文字顯示" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/lens_access"/>
+    </service>
+    <activity android:name=".TalkActivity" android:exported="false" android:excludeFromRecents="true"/>
+    <activity android:name=".PanelActivity" android:exported="false" android:excludeFromRecents="true"/>
+    <activity android:name=".NoticeActivity" android:exported="false" android:excludeFromRecents="true"/>
+    <service android:name=".LensNotices" android:exported="false" android:label="隨行 · 收看通知" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+    </service>
+    <activity android:name=".FilmActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true"/>
+    <activity android:name=".InterpretActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"/>
+    <activity android:name=".CaptureActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true"/>
+    <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="microphone"/>
+    <service android:name=".LinkService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+    <service android:name=".WalkService" android:exported="false" android:foregroundServiceType="location"/>
+    <activity android:name=".WalkActivity" android:exported="false" android:launchMode="singleTop"/>
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

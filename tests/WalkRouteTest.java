@@ -1,0 +1,124 @@
+package com.dog3c.field;
+
+import java.util.*;
+import org.json.*;
+import static com.dog3c.field.PhoneTest.check;
+import static com.dog3c.field.WalkRoute.*;
+
+/** No maps, keys, device location or network. Synthetic metre grid near 0,0. */
+final class WalkRouteTest {
+  static Point p(double x,double y){return new Point(Math.toDegrees(y/R),Math.toDegrees(x/R));}
+  static Step step(String type,String words,Point a,Point b){
+    return new Step(type,words,a.meters(b),Arrays.asList(a,b));
+  }
+  static void reject(Runnable fn,String reason){
+    boolean rejected=false;
+    try{fn.run();}catch(IllegalArgumentException expected){rejected=true;}
+    check(rejected,reason);
+  }
+  static String encode(int v){
+    int m=v<0?~(v<<1):v<<1;
+    StringBuilder out=new StringBuilder();
+    while(m>=0x20){out.append((char)((0x20|(m&31))+63));m>>>=5;}
+    return out.append((char)(m+63)).toString();
+  }
+  static String line(Point... points){
+    int y=0,x=0;
+    StringBuilder out=new StringBuilder();
+    for(Point p:points){
+      int lat=(int)Math.round(p.lat*1e5),lng=(int)Math.round(p.lng*1e5);
+      out.append(encode(lat-y)).append(encode(lng-x));y=lat;x=lng;
+    }
+    return out.toString();
+  }
+  static JSONObject leg(String type,String words,int distance,Point... pts)throws JSONException{
+    return new JSONObject().put("distanceMeters",distance)
+      .put("navigationInstruction",new JSONObject().put("maneuver",type).put("instructions",words))
+      .put("polyline",new JSONObject().put("encodedPolyline",line(pts)));
+  }
+  static WalkRoute grid()throws Exception{
+    JSONArray steps=new JSONArray()
+      .put(leg("DEPART","往北出發",120,p(0,0),p(0,40),p(0,80),p(0,120)))
+      .put(leg("TURN_RIGHT","向右转进入示范路",100,p(0,120),p(60,120),p(100,120)))
+      .put(leg("TURN_LEFT","左轉進入河岸街",50,p(100,120),p(100,170)))
+      .put(leg("DESTINATION","",0,p(100,170),p(100,170)));
+    JSONObject route=new JSONObject().put("duration","198.5s").put("warnings",new JSONArray().put("注意行人"))
+      .put("legs",new JSONArray().put(new JSONObject().put("steps",steps)));
+    return parse(new JSONObject().put("routes",new JSONArray().put(route)));
+  }
+  static void run()throws Exception{
+    reject(()->new Point(100,0),"invalid latitude");
+    reject(()->new Point(30,Double.NaN),"NaN rejected");
+    reject(()->new Point(30,-181),"longitude bounds");
+    check(new Point(0,179.9999).meters(new Point(0,-179.9999))<23,"dateline wrap");
+    reject(()->decode("!"),"bad encoding");
+    reject(()->decode("~"),"truncated encoding");
+    reject(()->decode("~~~~~~??"),"unbounded delta");
+    reject(()->decode("?".repeat(125001)),"bounded response");
+    Point[] matrix={p(1,1),p(-63,-17),p(800,1000),p(-5,101)};
+    List<Point> back=decode(line(matrix));
+    for(int i=0;i<matrix.length;i++)check(matrix[i].meters(back.get(i))<1,"encoded precision "+i);
+    JSONObject q=query(new Point(25.03301,121.56448),"  範例步道　 ");
+    check(q.getString("travelMode").equals("WALK")&&q.getString("languageCode").equals("zh-TW"),"Taiwan walking");
+    check(q.getString("regionCode").equals("TW")&&q.getString("units").equals("METRIC"),"Taiwan region");
+    check(!q.getBoolean("computeAlternativeRoutes")&&!q.has("departureTime")&&!q.has("key"),"no alternative or credential fields");
+    check(q.getJSONObject("origin").getJSONObject("location").getJSONObject("latLng").length()==2,"only coordinates");
+    check(!query(new Point(-28,115),"示範路").has("regionCode"),"avoid TW region outside Taiwan");
+    check(!q.toString().contains("MiniMax")&&!q.toString().contains("spare"),"no speech credentials");
+    boolean invalid=false;
+    try{parse(new JSONObject());}catch(IllegalArgumentException e){invalid=true;}
+    check(invalid,"no routes");
+    reject(()->new WalkRoute(Collections.emptyList(),1,""),"reject empty path");
+    reject(()->step("DEPART","",p(1,1),p(1,1)),"no zero-length geometry");
+    reject(()->new WalkRoute(Arrays.asList(step("DEPART","",p(0,0),p(0,50)),step("TURN_LEFT","",p(0,150),p(0,180))),10,""),"reject disconnected geometry");
+    WalkRoute r=grid();
+    check(r.steps.size()==3&&r.segments.size()==6&&Math.abs(r.total-270)<.01,"three step geometry");
+    check(r.seconds==198&&r.summary().contains("3 分鐘")&&r.warnings.equals("注意行人"),"duration and warning");
+    check(r.turns()==2&&r.steps.get(1).words.contains("示範路"),"turn and localization");
+    Tracker t=new Tracker(r);
+    check(t.expired(0)&&t.view==null,"no stale direction before first fix");
+    t.fix(p(0,0),6,1000);
+    check(t.current==0&&t.view.move==NavStep.Move.RIGHT&&t.view.distance.equals("120 公尺"),"next turn not departure");
+    check(t.view.road.equals("示範路"),"road extraction");
+    JSONObject frame=t.view.fields(false,15);
+    check(frame.length()==6&&!frame.has("origin")&&!frame.has("destination")&&!frame.has("lat")&&!frame.has("route"),"lens contains one maneuver");
+    check(!t.expired(15999)&&t.expired(16000),"freshness relative to fix");
+    t.fix(p(0,30),6,21000);
+    check(t.view.distance.equals("90 公尺")&&t.percent()==11,"GPS progress");
+    t.fix(p(0,14),6,20000);
+    check(t.view.distance.equals("90 公尺"),"ignore unordered fix");
+    t.fix(p(0,85),6,60000);
+    check(t.view.distance.equals("35 公尺"),"same next maneuver, less remaining");
+    t.fix(p(0,119),5,85000);
+    t.fix(p(2,120),5,87500);
+    check(t.current==0&&t.view.action.equals("右轉")&&t.view.distance.isEmpty(),"no premature change at intersection");
+    t.fix(p(7,120),5,91000);
+    check(t.current==1&&t.view.action.equals("左轉")&&t.view.road.equals("河岸街"),"switch after passing turn");
+    t.fix(p(65,120),5,131000);
+    check(t.view.distance.equals("35 公尺"),"left turn distance");
+    t.fix(p(100,126),5,165000);
+    check(t.current==2&&t.view.action.equals("前往終點")&&!t.arrived,"final leg is not arrival");
+    t.fix(p(100,165),5,197000);
+    check(t.view==null&&!t.arrived&&t.percent()<100,"one near fix insufficient");
+    t.fix(p(100,169),5,199000);
+    check(t.arrived&&t.view.action.equals("已抵達")&&t.percent()==100,"arrival confirmed");
+    t.fix(p(0,0),6,210000);check(t.arrived,"arrival is terminal");
+    Tracker u=new Tracker(r);
+    u.fix(p(0,0),7,100);u.fix(p(0,30),6,200);
+    check(u.view==null&&u.poor&&u.progress<1,"impossible walking jump is suppressed");
+    u.fix(p(0,10),35,12000);check(u.poor&&u.view==null,"imprecise location");
+    u.fix(p(0,18),6,15000);check(!u.poor&&u.view!=null,"fresh after bad fix");
+    for(int i=1;i<=3;i++){
+      u.fix(p(47,20),4,15000+i*2000);check(u.view==null,"off path hides arrow");
+      check(u.offRoute==(i==3),"confirm deviation "+i);
+    }
+    u.fix(p(0,24),5,25000);check(!u.offRoute&&!u.poor&&u.view!=null,"returns without new request");
+    Tracker change=new Tracker(new WalkRoute(Arrays.asList(
+      step("DEPART","",p(0,0),p(0,15)),step("NAME_CHANGE","",p(0,15),p(0,45)),
+      step("TURN_LEFT","",p(0,45),p(-60,45))),80,""));
+    change.fix(p(0,0),4,500);check(change.view.action.equals("左轉")&&change.view.distance.equals("45 公尺"),"skip street rename");
+    Tracker unknown=new Tracker(new WalkRoute(Arrays.asList(
+      step("DEPART","",p(0,0),p(0,15)),step("STAIRS","右轉路上行",p(0,15),p(0,25))),20,""));
+    unknown.fix(p(0,0),4,500);check(unknown.view.move==NavStep.Move.NONE,"no fabricated direction");
+  }
+}

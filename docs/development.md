@@ -1,0 +1,100 @@
+# 隨行的製作與驗證
+
+[回到首頁](../README.md) · [使用自己的工坊帳號](workshop.md) · [安裝手冊](install.md)
+
+## 怎麼組成第一版
+
+1. **手機入口**　將 Spare io 的可用啟動器前端移植成 Android 的一列選單。繪圖和點擊透過 [launcher.c](../android/native/launcher.c) 與 [Launcher.java](../android/src/Launcher.java) 互通。主頁、文字投放、模型、紀錄及權限由 Android 控制。上游來源和限制見 [THIRD_PARTY.md](../THIRD_PARTY.md)。
+2. **眼鏡連線**　Spare 保留已配對裝置的控制權。[LinkService](../android/src/LinkService.java) 啟動只綁本機的 [AgentServer](../android/src/AgentServer.java)，依 [Spare Agent Protocol](https://spare.cool/io/agent/) 處理聊天、事件及眼鏡小程式請求。通行碼只在使用者的手機產生。[WorkshopApps](../android/src/WorkshopApps.java) 負責區分全螢幕、字幕、導航與舊版眼鏡入口。公用 APK 不預先授權任何私人工坊專案。
+3. **把文字帶回鏡片**　[Gemini](../android/src/Gemini.java) 和 [LensAccess](../android/src/LensAccess.java) 透過 Android 的可讀取文字介面找到編輯區與本輪新回答。選用 Gemini 時，手機必須解鎖並可讓該 App 出現在前景。遇到無法確認的對話、既有草稿或不明狀態時，應提示使用者確認，不自動改送付費模型。
+4. **接續上一句**　[Talk](../android/src/Talk.java) 規劃每日對話，優先復原專屬日期標題，並管理估算長度與交接。[TalkStore](../android/src/TalkStore.java) 保存最近七天的加密問答。交接使用仍有效的近期摘錄，並預留新回答的空間。依照估算切換對話，無法直接取得 Gemini 帳戶的 token 計量。
+5. **鏡片畫面**　[隨行小程式](../glasses/field/main.ss) 在眼鏡上管理按鍵、聽寫、分頁和亮屏。[LensReader](../android/src/LensReader.java) 管理原句、回答與進度。五行正文採用一致的 18 像素配置，下方保留狀態與頁碼。答覆和導航有自己的頁面。手機投放的推送事件只帶頁面代號，由開啟的小程式再取內容。
+6. **本機功能**　[翻譯](../android/src/PocketTranslator.java) 使用本機 ONNX 推論和 OpenCC。眼鏡字幕定稿後按順序傳送。手機錄音使用 [CaptureService](../android/src/CaptureService.java) 和 Vosk。鏡片錄影由 [LensMovie](../android/src/LensMovie.java) 依已送出的頁面製作。步行路線由 [GoogleRoutes](../android/src/GoogleRoutes.java) 取得，手機再依定位更新目前的指示。
+7. **做成別人能用的版本**　每個人以自己的工坊專案 ID、手機通行碼、Google 帳戶及選用的 API 金鑰設定。工坊未上架也能先用 Spare 內建語音框。網站提供不開麥克風的示範、按鍵練習和離線封裝工具。
+
+## 本機編譯 APK
+
+目前提供 Windows x64 建置腳本，沒有 Gradle 專案。建議 PowerShell 7.4+、JDK 21、Android SDK Platform 35、Build Tools 35.0.1、NDK r30、Python 3.9+ 和 Pillow。使用 Node.js 24 執行額外的網站與鏡片測試。請安裝完整 NDK，包含 sysroot 標頭。
+
+1. 安裝 Android SDK/NDK 和 JDK，設定 `JAVA_HOME`、`ANDROID_HOME` 及 `ANDROID_NDK_HOME` 指向各自的安裝目錄。確認 PowerShell 可找到 `python`。
+2. 在專案根目錄執行下列命令，依實際的 SDK 位置調整路徑。
+
+```powershell
+python -m pip install Pillow
+$Jdk = $env:JAVA_HOME
+$Sdk = $env:ANDROID_HOME
+$BuildTools = Join-Path $Sdk 'build-tools\35.0.1'
+$Platform = Join-Path $Sdk 'platforms\android-35\android.jar'
+$Python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
+$Private = Join-Path $env:LOCALAPPDATA 'Suixing\my-signing'
+$Output = Join-Path $env:TEMP 'Suixing\build'
+$Options = @{
+  Jdk = $Jdk
+  BuildTools = $BuildTools
+  PlatformJar = $Platform
+  Ndk = $env:ANDROID_NDK_HOME
+  Python = $Python
+  SigningDir = $Private
+  TempRoot = $Output
+}
+& ./android/build.ps1 @Options
+```
+
+腳本透過 aapt2、javac、D8 及 NDK 編譯，抓取固定版本模型、核對 SHA-256、完成對齊與簽章驗證，輸出 `release/RayNeo-Field.apk` 和 `release/SHA256SUMS`。外部資源清單見 [翻譯模型](../android/translation/sources.json) 與 [Vosk](../android/speech/prepare.ps1)。第一次編譯需要網路和數 GB 暫存空間。後續可重用 `FIELD_SPEECH_CACHE` 與 `FIELD_TRANSLATION_CACHE`。
+
+首次建置會在指定的私人目錄建立自己的簽章與密碼檔。請把該目錄限制於自己、妥善備份，且始終放在工作樹外。自行建置的簽章與本專案提供的 APK 不同。請勿把任何簽章、服務金鑰、桌面連線設定或個人對話提交至版本庫。若要設定 Google 的 Android 限制，請改用你自己的簽章指紋。
+
+## 可以重跑的測試
+
+在上述 PowerShell 環境中執行。手機測試會抓取核對過校驗碼的測試用 JSON 套件。語音與網路回覆使用測試資料。翻譯詞表核對需要先建置 APK。
+
+```powershell
+$Tmp = Join-Path $env:TEMP 'Suixing\unit'
+& ./tests/run-phone.ps1 -Jdk $Jdk -Tmp $Tmp
+node tests/talk-lens.mjs --field
+node tests/talk-lens.mjs
+node tests/lens.mjs
+node tests/caption.mjs
+node tests/wire-interop.mjs $Jdk $Tmp
+node tests/lens-continuity.mjs --field tests/emulator/release-36.csv 720
+python tests/optics.py
+```
+
+`release-36.csv` 只含先前測試版的 720 回合計時、記憶體與狀態量測。此處用它離線重播小程式邏輯。它不是 720 次正式 Gemini 或真人收音。光學測試核對已保存的模擬截圖，不能取代實際佩戴。
+
+### 隔離 Android 模擬器
+
+只在新建、無私人資料的 Android 15 x86_64 AVD 使用，先由 Android Studio 建立並啟動。以 `adb devices` 找出該 AVD 的序號，填入自己的名稱和序號。以下程式需 Android SDK Platform-Tools。不要使用個人手機。
+
+```powershell
+$Adb = Join-Path $Sdk 'platform-tools\adb.exe'
+$Serial = 'emulator-5554'
+$Avd = 'SuixingTest'
+& ./tests/emulator/without-host.ps1 -Adb $Adb -Serial $Serial -TestAvd $Avd
+& ./tests/emulator/workshop.ps1 -Adb $Adb -Serial $Serial -TestAvd $Avd
+```
+
+前者驗證發行檔本身的雜湊、首次啟動、無連線語意、離線試譯與權限。後者驗證小程式 ID 留白、範例與重複值、重啟及清空。使用全新的模擬器，第二次驗證同一份已安裝 APK 可以加上 `-ResumeSameBuild`。
+
+完整模擬服務測試要額外安裝 Windows 中文語音與本機媒體處理工具。腳本會安裝獨立的測試套件、以虛構資料測試通知與無障礙服務、保存測試圖。使用後確認測試服務已結束。測試套件不能交給一般使用者。
+
+```powershell
+$Mock = Join-Path $env:TEMP 'Suixing\fixture'
+$Screens = Join-Path $Mock 'screens'
+& ./tests/emulator/run.ps1 -Adb $Adb -Serial $Serial -Jdk $Jdk -BuildTools $BuildTools -PlatformJar $Platform -Ndk $env:ANDROID_NDK_HOME -Python $Python -TempRoot $Mock -Screens $Screens
+```
+
+### 靜態網站和工坊工具
+
+- 只發布 `web/` 內的靜態頁面與媒體。安裝包另放 GitHub Releases。網站主頁見 [LIFE-OS 安裝指南](https://dev.life-os.work/pub/chatgpt-gallery/suixing-gg6vb1pgf6sap2op/)。
+- 編輯 `glasses/` 後，執行 `node tools/build-kit.mjs` 以及 `node glasses/practice.mjs --write` 重建工坊資料與練習。使用 sharp 時，另執行 `node tools/build-preview.cjs` 重建 35 張鏡片模擬圖的無損預覽。手動開啟 `web/index.html` 即可離線瀏覽。用本機檔案打開 `web/workshop.html` 可產生配好 ID 的 ZIP，公開網址則顯示可複製的設定和原始碼。
+- 網頁測試使用 Node.js、Playwright 和 Chrome 或 Chromium。令 `CHROME_BIN` 指向瀏覽器執行檔，並確認 `require('playwright')` 能在 Node.js 使用。若沒有 Playwright，可以在測試資料夾外的臨時目錄安裝並用 `NODE_PATH` 指定其 node_modules。
+
+```powershell
+$env:SUIXING_QA = Join-Path $env:TEMP 'Suixing\web-tests'
+node tests/web.cjs
+python tests/workshop-zip.py $env:SUIXING_QA local
+node tests/web.cjs 'https://dev.life-os.work/pub/chatgpt-gallery/suixing-gg6vb1pgf6sap2op/'
+```
+
+測試會開啟無登入狀態的瀏覽器、檢查九種寬度與切換操作、驗證工坊產生結果及練習的雙擊流程。示範影片和所有網站截圖只用於說明，不是手機錄屏或真實鏡片照片。

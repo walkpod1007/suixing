@@ -1,0 +1,34 @@
+connect 1
+open
+tick 150
+reply tag=1 info=00000000100010001i r4=
+tick 1400
+dblclick
+tick 1400
+tick 2500
+reply tag=26441 info=26441000100010002p r0=開始日文翻譯 r1= r2= r3= r4=
+tick 4050
+reply tag=126441 info=26441000000060001b r0=日文→繁中 r1=請讓對方說話 r2=每段結束後顯示翻譯 r3=原音不存到隨行 r4=●請說·單擊結束
+tick 1400
+shot ready
+tick 1850
+reply tag=400126441 info=26441000100060001b r0=すみません、東京駅はどこですか？ r1=請問東京車站在哪裡？ r2= r3= r4=●請說·單擊結束
+tick 1350
+shot first
+tick 2200
+reply tag=400226441 info=26441000200060001b r0=次の電車は何時に出発しますか？ r1=下一班火車幾點出發？ r2= r3= r4=●請說·單擊結束
+tick 1250
+shot second
+tick 2100
+reply tag=400326441 info=26441000300060002b r0=英文→繁中 r1=請讓對方說話 r2=每段結束後顯示翻譯 r3=原音不存到隨行 r4=●請說·單擊結束
+tick 1400
+shot switched
+tick 2100
+reply tag=400426441 info=26441000400060002b r0=Hello! r1=你好 r2= r3= r4=●請說·單擊結束
+tick 1350
+shot english
+tick 2050
+reply tag=400526441 info=00000000000000000z r0=已結束即時翻譯 r1=雙擊繼續提問
+tick 170
+shot ended
+close

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>隨行 ｜ 表冠練習</title>
+<style>
+:root{color-scheme:light;--sheet:#f5f6f0;--paper:#fff;--pine:#112f24;--color:#01804a;--ink:#142e24;--dim:#55695d;--line:#d3ddd3;--mint:#bff5c8}
+*{box-sizing:border-box}body{margin:0;background:var(--sheet);color:var(--ink);font:16px/1.62 "Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+a{color:var(--color);text-underline-offset:4px}button,a,input{touch-action:manipulation}button,input{font:inherit}
+button{border:1px solid transparent;background:transparent;border-radius:12px;cursor:pointer;font-weight:650;color:inherit;line-height:1.45;min-height:42px;padding:10px 16px}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #13935a;outline-offset:4px}
+:where(button,a):hover{filter:brightness(.93)}
+.wrap{width:min(1130px,91%);margin-inline:auto}
+header,footer,.brand,.offline,.tools,.labels,.tag,.footButtons,.hero,.stepTop,.manual,.state,.play{display:flex;align-items:center}
+header,footer,.labels,.hero,.stepTop,.manual,.state{justify-content:space-between}
+header{height:79px;border-bottom:1px solid var(--line)}.brand{text-decoration:none;color:var(--pine);font-size:22px;font-weight:800;letter-spacing:.05em;gap:11px}
+.brand svg{width:48px;color:#087848}.brand small{font-size:13px;font-weight:600;color:var(--dim);letter-spacing:.08em;margin-left:5px}
+.offline{gap:9px;color:var(--dim);font-size:14px}.offline:before{content:'';width:7px;height:7px;border-radius:50%;background:#218753;box-shadow:0 0 0 4px #e3f0df}
+h1,h2,p{margin:0}.hero{padding:32px 0 25px;gap:24px}h1{font-size:clamp(32px,3.75vw,48px);line-height:1.2;letter-spacing:-.03em;font-weight:800}
+.hero p{margin-top:11px;color:var(--dim);font-size:17px;text-wrap:pretty}.hero a{font-size:15px;white-space:nowrap}
+.content{display:grid;grid-template-columns:minmax(0,1.74fr) minmax(318px,1fr);gap:clamp(25px,4vw,56px);align-items:start}
+.stage{border-radius:24px;background:#101f19;color:#d8eedb;padding:16px 18px 15px;box-shadow:0 10px 20px #153b2510}
+.labels{padding:0 5px}.labels strong{font-size:16px;white-space:nowrap}.labels small{font-size:12px;letter-spacing:.06em;color:#afc4b8}
+.lens{border-radius:11px;border:1px solid #375041;overflow:hidden;margin:13px 0 11px;background:#000;position:relative}
+#surface{display:block;width:100%;font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-weight:400;background:black}
+.state{gap:12px;padding:0 5px;font-size:14px;min-height:24px}.state span{display:flex;align-items:center;gap:7px}
+#lamp{display:inline-block;width:7px;height:7px;border-radius:50%;background:#88a698}#lamp.on{background:#81f99b;box-shadow:0 0 0 4px #274b33}
+time{font:13px ui-monospace,monospace;letter-spacing:.04em;color:#aeccb8}
+.tools{margin:18px 0 14px;gap:11px;flex-wrap:wrap}
+#primary{border-radius:13px;min-height:52px;background:var(--pine);color:white;flex:1;white-space:nowrap;font-size:17px}
+#primary:hover{background:#0a4c33}#primary:disabled{opacity:.66}.footButtons{gap:7px}
+.footButtons button,#restart{background:transparent;border:1px solid #c9d7c9;padding:9px 12px;border-radius:11px;white-space:nowrap;min-height:50px}
+.footButtons button{font-size:14px}#restart{min-height:37px;font-size:14px;padding:5px 10px}
+.footButtons button:not(:disabled):hover,#restart:hover{background:#e1ecdf}
+.hint{padding:16px 20px;border-left:3px solid #328961;background:#e8efe6;border-radius:0 13px 13px 0;min-height:119px}
+.hint h2{font-size:19px;line-height:1.4;margin-bottom:7px;text-wrap:balance}.hint p{font-size:15px;color:#365443}
+.panel{padding:21px 23px 17px;background:var(--paper);border-radius:21px;border:1px solid var(--line)}
+.stepTop h2{font-size:21px}.stepTop{gap:8px}.panel p{color:var(--dim);font-size:14px;line-height:1.6;margin:8px 0 15px}
+.steps{display:grid;gap:7px}.steps button{display:grid;grid-template-columns:32px 1fr;gap:12px;text-align:left;align-items:center;width:100%;padding:12px 10px}
+.steps button[aria-current="step"]{background:#e8f5e8;border-color:#acd5b3}
+.steps button:not([aria-current="step"]):hover{background:#f1f6f1}
+.steps strong{font-size:16px;display:block;font-weight:700;text-wrap:pretty}
+.steps small{font-size:13px;margin-bottom:2px;color:var(--dim);display:block;font-weight:500}
+.num{width:32px;height:32px;display:grid;place-items:center;font:600 13px ui-monospace,monospace;background:#f2f5f1;border:1px solid #d5e3d7;border-radius:50%;color:#42614c}
+.steps button[aria-current="step"] .num{background:#105c37;color:white;border-color:#105c37}.steps button.done .num{background:#c8f4cd;color:#0b5833}
+.manual{margin:14px 2px 0;border-top:1px solid var(--line);padding:15px 0 2px;gap:12px}
+.manual label{display:flex;gap:8px;align-items:center;font-weight:650;font-size:15px;cursor:pointer}
+input{width:20px;height:20px;accent-color:#067442;margin:0}.manual small{font-size:13px;color:var(--dim)}
+footer{gap:14px 26px;flex-wrap:wrap;padding:21px 0 28px;margin-top:32px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+footer a{white-space:nowrap}.downloads{display:flex;align-items:center;gap:20px}
+@media(max-width:1010px){.wrap{width:93%}.content{grid-template-columns:minmax(0,1fr) 330px;gap:22px}.tools{gap:7px}.footButtons{gap:5px}.footButtons button{padding-inline:9px}#primary{font-size:16px;padding-inline:10px}.panel{padding:16px 14px}.manual small{font-size:12px}}
+@media(max-width:850px){.wrap{width:min(94%,685px)}.content{grid-template-columns:1fr}.hero{padding:24px 0 18px}.hero p{font-size:16px}.steps{grid-template-columns:1fr 1fr}.hint{min-height:0}.panel{padding-inline:20px}}
+@media(max-width:600px){.wrap{width:92%}header{height:61px}.brand{gap:5px;font-size:19px}.brand small{display:none}.brand svg{width:42px}.offline{font-size:12px}.hero{padding:20px 0 16px}.hero a{display:none}.hero p{font-size:15px;margin-top:7px}h1{font-size:31px}.content{gap:18px}
+.stage{border-radius:17px;padding:10px 9px}.lens{margin:7px 0}.labels strong{font-size:14px}.labels small{font-size:11px}.state{font-size:13px}.tools{margin:12px 0;display:grid;grid-template-columns:1fr;gap:8px}
+.footButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.footButtons button,#primary{min-height:43px;padding:9px 2px}.footButtons button{font-size:14px}
+.hint{padding:14px 13px}.hint h2{font-size:17px;margin-bottom:4px}.hint p{font-size:14px}.steps{grid-template-columns:1fr}.steps button{padding:9px 8px}.panel{padding:14px}.stepTop h2{font-size:19px}.panel p{margin-bottom:9px}.manual{flex-wrap:wrap;margin-top:10px;gap:5px}footer{margin-top:20px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+ <a class="brand" href="index.html"><!--MARK-->隨行 <small>RAYNEO iO</small></a>
+ <span class="offline">離線練習，沒有收音</span>
+</header>
+<main class="wrap">
+ <div class="hero"><div><h1>雙擊一次，接著聊</h1>
+   <p>按下「模擬雙擊」，看一句話怎麼分兩段說完，再直接追問。全程用範例文字。</p></div>
+   <a href="index.html#install">安裝到手機 ↗</a>
+ </div>
+ <div class="content">
+  <section aria-label="表冠操作">
+   <div class="stage">
+    <div class="labels"><strong>隨行　·　鏡片</strong><small>540 × 220　/　18 px</small></div>
+    <div class="lens">
+     <svg id="surface" role="img" aria-label="鏡片待機" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220">
+      <defs><filter id="tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter></defs>
+      <g id="glass"></g>
+     </svg>
+    </div>
+    <div class="state"><span><i id="lamp"></i><span id="activity">等待雙擊</span></span><time id="elapsed">00:00</time></div>
+   </div>
+   <div class="tools">
+    <button id="primary">模擬雙擊</button>
+    <div class="footButtons">
+     <button id="tap" disabled>單擊</button>
+     <button id="back" disabled aria-label="表冠往回轉一格">← 往回轉</button>
+     <button id="forward" disabled aria-label="表冠往前轉一格">往前轉 →</button>
+    </div>
+   </div>
+   <div class="hint" aria-live="polite" aria-atomic="true">
+    <h2 id="cue">先從眼鏡應用列表單擊「隨行」</h2>
+    <p id="why">這裡已經替你打開「隨行」。實機從系統首頁雙擊，會開啟 Spare 的原生小視窗。</p>
+   </div>
+  </section>
+  <section class="panel" aria-label="練習內容">
+   <div class="stepTop"><h2>練習順序</h2><button id="restart">↻　重來</button></div>
+   <p>點任何一句，直接跳到可以開口的時刻。</p>
+   <div class="steps">
+    <button data-step="0" aria-current="step"><span class="num">01</span><span><small>先說「日本」，停兩秒</small><strong>日本有下雪嗎？</strong></span></button>
+    <button data-step="1"><span class="num">02</span><span><small>看見「● 請說」就能追問</small><strong>不是啦，我是說現在。</strong></span></button>
+    <button data-step="2"><span class="num">03</span><span><small>等三頁回答翻完</small><strong>札幌。下雪時能去哪裡散步？</strong></span></button>
+    <button data-step="3"><span class="num">04</span><span><small>停下來，轉回去看原句</small><strong>結束對話</strong></span></button>
+   </div>
+   <div class="manual"><label><input type="checkbox" id="auto" checked>自動帶入範例</label><small>關掉可自行決定何時說</small></div>
+  </section>
+ </div>
+</main>
+<footer class="wrap"><span>用隨行小程式模擬按鍵與計時。回覆為虛構範例，不連線到手機或 Gemini。</span>
+ <span class="downloads"><a href="index.html">操作圖解</a><a href="preview.html">其他鏡片畫面</a></span>
+</footer>
+<script>
+'use strict';
+/*GENERATED*/
+const el=id=>document.getElementById(id);
+const set=(id,text)=>{if(el(id).textContent!==text)el(id).textContent=text};
+const attr=(node,k,v)=>{if(node.getAttribute(k)!==String(v))node.setAttribute(k,String(v))};
+const pad=n=>String(Math.trunc(n)).padStart(2,'0');
+const captions=['你說','等待回覆','已暫停','自動翻頁','回答中','即將續聽','雙擊續問','雙擊繼續','準備收音','請說','正在聽','接著說'];
+const steps=Array.from(document.querySelectorAll('[data-step]'));
+let practice=startPractice(),playing=false,frozen=false,cells=new Map();
+function draw(){
+  const words=[];
+  for(const [key,v] of Object.entries(practice.model)){
+    let node=cells.get(key);
+    if(!node){
+      node=document.createElementNS('http://www.w3.org/2000/svg',v.type);
+      node.id='hud-'+key;
+      el('glass').append(node);cells.set(key,node);
+    }
+    attr(node,'display',v.hidden?'none':'inline');
+    if(v.hidden)continue;
+    if(v.type==='text'){
+      const a=v.align==='right'?1:v.align==='center'?.5:0;
+      attr(node,'x',v.x+v.w*a);attr(node,'y',v.y+v.h/2);
+      attr(node,'text-anchor',a===1?'end':a?'middle':'start');
+      attr(node,'dominant-baseline','central');attr(node,'font-size',v.size);
+      if(node.textContent!==v.text)node.textContent=v.text||'';
+      if(v.text?.trim())words.push(v.text);
+    }else{
+      for(const [prop,value] of Object.entries({x:v.x,y:v.y,width:v.w,height:v.h}))attr(node,prop,value);
+      if(v.type==='image'){
+        attr(node,'href',sprites[v.src]);attr(node,'filter','url(#tint)');
+        if(key==='statebar')words.push(captions[parseInt(v.src.slice(2),10)-11]);
+      }else if(v.radius)attr(node,'rx',v.radius);
+    }
+    if(v.type!=='image')attr(node,'fill','rgb(0,'+v.gray+',0)');
+  }
+  attr(el('surface'),'aria-label',words.filter(Boolean).join('　'));
+}
+function cue(s){
+  if(frozen)return ['計時已暫停','停在這一格看看鏡片上的字','按「繼續練習」恢復計時。實機要停在某一頁，轉動表冠即可。'];
+  if(!s.open)return ['等待雙擊','先從眼鏡應用列表單擊「隨行」','這裡已經替你打開「隨行」。實機從系統首頁雙擊，會開啟 Spare 的原生小視窗。'];
+  if(s.finish&&s.current===1)return ['回看原句','這是剛剛說的完整一句','單擊可以跳回答案，也可以往前轉，一頁一頁往下讀。'];
+  if(s.finish)return ['已停止續聽','三題問完，答案還在','往回轉可以看前一頁。一直轉到最前面，就能讀到自己的問題。'];
+  if(s.arm)return ['準備中','看見「● 請說」再開口','上一題的答案會留在鏡片上。底部的提示亮起，就可以問下一句。'];
+  if(s.mode===2){
+    if(s.ready)return [s.stage?'直接續問':'第一句','● 請說　'+s.quote,
+      s.auto?(s.stage?'接著問，不必再雙擊。這一頁會自動帶入上面這句。':'這一題會先說「日本」，等兩秒，再補「有下雪嗎？」。'):
+        (s.stage?'按「帶入這一句」模擬說話。也可以靜候 15 秒，觀察它自動暫停。':'按「帶入這一句」開始。這一題會分成兩段，中間停兩秒。')];
+    if(s.heard)return ['模擬聽寫','● 正在聽','聽寫尚未結束。此時單擊會取消這句話。'];
+    if(s.gapUntil&&s.pieces&&!s.settle)return ['等待補充','● 接著說　還是同一題',
+      !s.stage&&s.pieces===1?'右下短線倒數約 3 秒。等短線出現後補上「有下雪嗎？」，兩段就會合成一題。':'說完不用再按。短線走完會自動送出，想早點送出可以再雙擊。'];
+    return ['整理原句','先看自己剛剛說了什麼','下一步顯示整句原文，回答會另外分頁。'];
+  }
+  if(s.reading===1||s.mode===4)return ['顯示原句','自己的話在這裡','原句保留在前一頁，之後可以轉回來看。這裡用固定範例模擬手機回覆。'];
+  if(s.reading===2)return ['回答中','文字先出現，還不用搶著說','等完整回答結束才會開始下一次收音。'];
+  if(!s.chain&&s.current<s.answer&&s.current)return ['回看原句','已停止接話，方便閱讀','單擊就能回到第一頁回答。要再提問，請雙擊。'];
+  if(!s.chain)return ['已暫停','想繼續時再雙擊','單擊、轉動表冠或續聽時安靜約 15 秒，都會暫停自動接話。'];
+  if(s.total>s.current&&s.current>=s.answer)return ['自動翻頁','回答第 '+(s.current-s.answer+1)+' 頁，讀完再接話','長回答約每 7.6 秒換一頁。想停下來讀，轉一下表冠。此時不會自動續聽。'];
+  return ['回答完成','先看完回答，再等「● 請說」','看到「即將續聽」時，還要稍等一下。等到「請說」才是下一句。'];
+}
+function action(s){
+  if(!s.open)return ['start','模擬雙擊'];
+  if(s.finish)return ['reset','再練一次'];
+  if(frozen)return ['play','繼續練習'];
+  if(!s.chain&&!s.reading&&s.mode!==4)return ['start','雙擊繼續'];
+  if(s.ready&&!s.auto)return ['say','帶入這一句'];
+  if(s.mode===2&&s.pieces&&s.gapUntil&&!s.heard&&!s.settle)return ['send','雙擊提前送出'];
+  return ['freeze','暫停練習'];
+}
+function redraw(){
+  const s=practice.snapshot();
+  draw();
+  const [status,title,explanation]=cue(s);
+  const [event,label]=action(s);
+  set('activity',status);set('cue',title);set('why',explanation);set('primary',label);
+  el('primary').dataset.action=event;
+  el('lamp').classList.toggle('on',!!s.chain&&!frozen);
+  el('tap').disabled=!s.open||s.mode===4||!!s.reading||(s.mode===0&&!s.current);
+  const canTurn=!!s.current&&!!s.total&&(s.mode===3||((s.mode===2||s.arm)&&s.current>=s.answer));
+  el('back').disabled=!canTurn||s.current===1;
+  el('forward').disabled=!canTurn||s.current>=s.total;
+  set('elapsed',pad(s.ms/60000)+':'+pad(s.ms/1000%60));
+  const active=s.finish?4:s.chain&&(s.arm||s.mode===2)?s.stage:Math.max(0,s.stage-1);
+  steps.forEach((btn,n)=>{
+    attr(btn,'aria-current',n===active?'step':'false');
+    btn.classList.toggle('done',active>n);
+    const text=active>n?'✓':pad(n+1);
+    if(btn.firstChild.textContent!==text)btn.firstChild.textContent=text;
+  });
+}
+function refresh(){
+  practice.close();practice=startPractice();
+  practice.auto(el('auto').checked);
+  playing=false;frozen=false;redraw();
+}
+function run(){
+  frozen=false;
+  playing=true;
+  redraw();
+}
+function mainAction(){
+  switch(action(practice.snapshot())[0]){
+    case 'reset':refresh();practice.start();break;
+    case 'play':run();return;
+    case 'freeze':frozen=true;redraw();return;
+    case 'start':practice.start();break;
+    case 'say':practice.say();break;
+    case 'send':practice.send();break;
+  }
+  run();
+}
+function control(id){
+  if(el(id).disabled)return;
+  if(id==='tap')practice.single();
+  else practice.crown(id==='forward'?1:-1);
+  run();
+}
+for(const key of ['back','tap','forward'])el(key).onclick=()=>control(key);
+el('primary').onclick=mainAction;
+el('restart').onclick=refresh;
+el('auto').onchange=()=>{practice.auto(el('auto').checked);redraw()};
+function jump(turn){
+  refresh();practice.auto(true);practice.start();
+  // Seek by replaying the real event handlers. No synthetic edit of app state.
+  for(let i=0;i<500;i++){
+    const s=practice.snapshot();
+    if(s.ready&&s.stage===turn)break;
+    practice.tick();
+  }
+  practice.auto(el('auto').checked);run();
+}
+steps.forEach((btn,n)=>btn.onclick=()=>jump(n));
+document.addEventListener('keydown',ev=>{
+  if(ev.altKey||ev.ctrlKey||ev.metaKey||ev.isComposing)return;
+  if(ev.key==='ArrowRight'||ev.key==='ArrowLeft'){
+    ev.preventDefault();
+    control(ev.key==='ArrowRight'?'forward':'back');
+  }else if(ev.key==='Escape'){refresh()}
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&playing&&practice.snapshot().chain){frozen=true;redraw()}
+});
+function clockStep(){
+  if(!playing||frozen||document.hidden)return;
+  practice.tick();
+  redraw();
+  const s=practice.snapshot();
+  if(!s.chain&&!s.reading&&!s.seqno&&(s.mode===0||
+    (s.mode===3&&s.current===s.target&&(s.paused||s.current===s.total))))playing=false;
+}
+setInterval(clockStep,200);
+redraw();
+</script>
+</body></html>

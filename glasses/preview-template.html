@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>隨行 ｜ 鏡片預覽</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#12231c;--muted:#4e6459;--paper:#f3f6f0;--rule:#c9d2c8;--light:#77ff9d;--sea:#12673f}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+header,.row,nav,.stageTop,.stageBottom,.tools,.stamp,footer{display:flex;align-items:center}
+header,main,footer{max-width:1296px;margin:0 auto;padding-inline:5%}
+header{height:92px;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:800;letter-spacing:.07em}
+.logo svg{color:#12673f;width:51px;height:36px}
+small,.stamp,.code{font:600 12px/1.45 "Cascadia Mono",Consolas,monospace;letter-spacing:.065em;color:var(--muted)}
+.logo small{border-left:1px solid var(--rule);padding-left:16px;margin-left:6px}
+.stamp{gap:8px}
+.stamp:before{content:"";width:8px;height:8px;border-radius:50%;background:#22945a;box-shadow:0 0 0 4px #dbece0}
+main{padding-top:clamp(16px,4vh,48px);padding-bottom:48px}
+.row{justify-content:space-between;gap:22px;flex-wrap:wrap;margin-bottom:28px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(30px,3.4vw,49px);letter-spacing:-.04em;line-height:1.27}
+p{color:var(--muted)}
+.sub{margin-top:10px;font-size:16px}
+nav{border:1px solid var(--rule);padding:4px;border-radius:12px;gap:2px;background:#e9efe7}
+button{font:inherit;font-weight:650;cursor:pointer;color:inherit;border:1px solid transparent;background:transparent;border-radius:8px;transition:background .16s}
+button:focus-visible{outline:3px solid #49ad72;outline-offset:4px}
+button:disabled{opacity:.45;cursor:default}
+nav button{font-size:15px;padding:9px 12px}
+nav{flex-wrap:wrap}
+nav button[aria-pressed="true"]{background:#142d22;color:white;box-shadow:0 1px 5px #0b271d1c}
+nav button:not([aria-pressed="true"]):hover,#steps button:hover,.tool:enabled:hover{background:#dbe6da}
+.layout{display:grid;grid-template-columns:minmax(0,2.42fr) minmax(274px,1fr);gap:clamp(20px,3vw,44px)}
+.stage{padding:24px 27px 20px;border-radius:26px;color:#abbbad;background:linear-gradient(170deg,#18271f,#08110d 60%);box-shadow:inset 0 1px 0 #30483a,0 16px 42px -26px #0b1c15}
+.stageTop,.stageBottom,.tools,footer{justify-content:space-between;gap:10px}
+.stageTop{font-size:14px}
+.stageTop .code,.stageBottom{font-size:12px;letter-spacing:.04em;color:#91a99c}
+.stageTop span:first-child{color:#c9ded0;font-weight:600}
+.lens{margin:27px 0 21px;padding:16px 2.7% 7px;background:#020704;position:relative;border-radius:16px;box-shadow:inset 0 0 0 1px #213a2d}
+.lens:before,.lens:after{content:"";inset:12px auto auto 12px;width:12px;height:12px;position:absolute;border-left:1px solid #356143;border-top:1px solid #356143;border-radius:4px 0 0 0}
+.lens:after{inset:auto 12px 12px auto;transform:rotate(180deg)}
+#display{display:block;width:100%;height:auto;filter:drop-shadow(0 0 5px #44fc7918);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif}
+.stageBottom span:last-child{color:#c3d3c6}
+.tools{margin-top:20px;flex-wrap:wrap}
+.tools div{display:flex;align-items:center;gap:7px}
+.tool{font-size:14px;border:1px solid #bccbc0;padding:9px 13px}
+#play{color:#fff;background:#11643c;border:1px solid #11643c;min-width:107px}
+#play:hover{background:#0d5031}
+#focus[aria-pressed="true"]{color:#105f38;border-color:#227a4d;background:#dfede0}
+#prev,#next{font-size:18px;line-height:24px;min-width:45px}
+aside{padding-top:3px}
+aside>div:first-child{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+h2{font-size:19px}
+#steps{max-height:354px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#b7c8b9 transparent;padding-right:4px}
+#steps button{display:flex;align-items:center;gap:13px;text-align:left;width:100%;border-bottom:1px solid var(--rule);padding:13px 10px;border-radius:0}
+#steps button[aria-pressed=true]{background:#d7efda;border-color:#d7efda;border-radius:10px;color:#125030}
+#steps img{width:28px;height:28px;object-fit:contain;filter:invert(1);mix-blend-mode:multiply}
+#steps strong{font-weight:650;display:block;font-size:16px;line-height:1.4}
+#steps small{display:block;font:400 13px/1.5 inherit;font-size:13px;font-family:inherit;letter-spacing:.015em;font-weight:450;margin-top:3px}
+#steps button:after{content:"";flex:none;margin-left:auto;width:7px;height:7px;border-radius:50%}
+#steps button[aria-pressed=true]:after{background:#1f7449}
+.number{display:inline-block;min-width:26px;color:var(--sea);font:600 15px Consolas,monospace}
+.note{margin-top:27px;border-top:1px solid var(--rule);padding-top:19px;display:grid;grid-template-columns:26px 1fr;gap:10px}
+.note svg{width:22px;color:#357857;margin-top:2px}
+.note b{font-size:15px}
+.note p{font-size:14px;line-height:1.85;margin-top:5px;max-width:64ch}
+footer{font-size:13px;color:var(--muted);padding-block:15px 32px;flex-wrap:wrap}
+footer a{color:var(--sea);font-weight:600;text-underline-offset:4px}
+@media(max-width:920px){header,main,footer{padding-inline:4%}.stage{padding:20px}.layout{gap:22px;grid-template-columns:minmax(0,1.8fr) minmax(228px,1fr)}.tool{padding:8px 11px}.lens{margin:21px 0 18px}}
+@media(max-width:770px){.layout{grid-template-columns:1fr}header{height:70px}.row{gap:17px;margin-bottom:18px}.tools{gap:7px}.note{margin-top:20px}#steps{max-height:none;display:grid;grid-template-columns:1fr 1fr;gap:6px}#steps button{border:1px solid var(--rule);border-radius:9px}nav{width:100%}nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}nav button{font-size:14px;padding-inline:5px}.sub{font-size:14px}.stamp{font-size:11px}.logo{gap:6px}.logo svg{width:45px}.logo small{display:none}aside{margin-top:5px}}
+@media(max-width:500px){.stage{padding:15px 13px;border-radius:18px}.stageTop .code,.stageBottom{font-size:11px}.lens{margin:15px 0}.tool{font-size:13px;padding:8px 10px}#play{min-width:0}#next,#prev{min-width:36px}#steps button{padding:10px 7px;gap:7px}#steps strong{font-size:14px}#steps small{font-size:12px}#steps img{width:22px;height:22px}.tools div{gap:5px}.tools{margin-top:14px}.note{grid-template-columns:20px 1fr}.note svg{width:19px}main{padding-top:14px;padding-bottom:18px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+.castEditor{background:#fbfdf9;border:1px solid var(--rule);border-radius:18px;margin-top:20px;padding:16px}
+.castEditor label{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;margin:0 0 10px}
+.castEditor textarea{display:block;resize:vertical;width:100%;min-height:104px;font:inherit;line-height:1.68;padding:12px;border:1px solid var(--rule);border-radius:11px;color:var(--ink);background:#fff}
+.castEditor textarea:focus{outline:2px solid var(--sea);outline-offset:2px}
+.castEditor>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:13px}
+.castEditor small{letter-spacing:.01em;line-height:1.6}
+.castEditor[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><div class="logo">
+<svg viewBox="0 0 96 56" role="img" aria-label="眼鏡"><g fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 23 21 7q3-3 9-1l5 2M90 23 75 7q-3-3-9-1l-5 2M5 23Q22 18 39 23Q48 27 57 23Q74 18 91 23M9 23l5 21q1 6 9 6h8q7 0 9-8l4-17m8 0 4 17q2 8 9 8h8q8 0 9-6l5-21"/></g></svg>
+隨行 <small>RAYNEO iO</small></div><div class="stamp">離線預覽 · 示範資料</div></header>
+<main><a href="index.html" style="display:inline-block;margin:0 0 24px;color:#166449;font-weight:650;text-decoration:none">←　隨行首頁</a>
+<div class="row"><div><h1>鏡片裡的隨行</h1><p class="sub">點選示範或按方向鍵翻頁。使用虛構資料，不收音，不讀取位置。</p></div>
+<nav aria-label="預覽種類"><button id="talk">全螢幕對話</button><button id="cast">只投文字</button><button id="subtitle">連續字幕</button><button id="interpret">分段翻譯</button><button id="integrated">對話轉導航</button><button id="memo">筆記與錄音</button><button id="hud">獨立導航</button><button id="walk">40 秒步行</button><button id="speech">原生語音框</button></nav></div>
+<div class="layout"><section aria-label="模擬鏡片">
+<div class="stage">
+ <div class="stageTop"><span id="kind">隨行導航</span><span class="code">540 × 220</span></div>
+ <div class="lens"><svg id="display" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 220" role="img" aria-label="鏡片畫面"></svg></div>
+ <div class="stageBottom"><span id="status">單色綠光</span><span id="pos"></span></div>
+</div>
+<div class="tools"><div><button class="tool" id="play">▶　播放示範</button><button class="tool" id="focus" aria-pressed="false">放大方向</button></div>
+<div><button class="tool" aria-label="上一個畫面" id="prev">←</button><button class="tool" aria-label="下一個畫面" id="next">→</button></div></div>
+<div id="castEditor" class="castEditor" hidden>
+  <label for="castText">試排鏡片文字 <small id="letterCount"></small></label>
+  <textarea id="castText" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2000" rows="3" placeholder="貼上行程、提示或想帶著看的文字"></textarea>
+  <div><button id="fillCast" class="tool">放入範例</button><button id="eraseCast" class="tool">清空</button><small>僅在此頁排版。關閉後清除。</small></div>
+</div>
+<div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 6v2"/></svg><div><b id="headline"></b><p id="hint"></p></div></div>
+</section>
+<aside><div><h2 id="listTitle">示範路線</h2><small id="index">01 / 11</small></div><div id="steps"></div></aside>
+</div>
+</main>
+<footer><a href="index.html#install">安裝教學</a><a href="practice.html">試按表冠</a><span>未連接眼鏡或手機。畫面以裝置實際呈現為準。</span></footer>
+<script>
+'use strict';
+/*EMBED*/
+const get=id=>document.getElementById(id),put=(id,v)=>get(id).textContent=v;
+const symbols=['g_pause','g_straight','g_left','g_right','g_stayleft','g_stayright','g_uturn','g_circle','g_pin','g_stayleft','g_stayright'];
+const turns=[
+ [3,'右轉','120 公尺','示範路'],[1,'直行','850 公尺','光明大道'],[4,'靠左','300 公尺','森林路'],
+ [2,'左轉','80 公尺','河岸街'],[10,'稍向右轉','60 公尺','星河路'],[7,'第 2 出口','50 公尺','向陽圓環'],
+ [5,'靠右','200 公尺','向陽路'],[6,'迴轉','35 公尺','草原街'],[9,'稍向左轉','20 公尺','星光步道'],
+ [8,'已抵達','','請確認所在位置'],[0,'等待導航','','已停止導航'],[0,'等待連線','','藍牙中斷']
+];
+const walk=[
+ [3,'右轉','120 公尺','示範路'],[3,'右轉','90 公尺','示範路'],[3,'右轉','35 公尺','示範路'],
+ [1,'直行','200 公尺','光明大道'],[2,'左轉','80 公尺','河岸街'],[2,'左轉','25 公尺','河岸街'],
+ [7,'第2出口','50 公尺','向陽圓環'],[8,'已抵達','','請確認所在位置']
+];
+const speech=[
+ ['你說　札幌在哪裡？',''],['你說　札幌在哪裡？','札幌在日本北海道。'],
+ ['你說　那裡冬天會下雪嗎？',''],['你說　那裡冬天會下雪嗎？','會，札幌冬天常下雪。'],
+ ['你說　翻成日文，早安。','おはようございます。'],['你說　記筆記，帶電池。','已存到手機。']
+];
+const talk=[
+ ['單擊打開「隨行」','眼鏡列表選兩個字的「隨行」','start','隨行。顯示時間和電量，雙擊表冠開始。'],
+ ['雙擊表冠','看見「請說」後再開口','mic','請說，停頓時可以接著說，單擊取消。'],
+ ['停一下再說','短線倒數約 3 秒，這時可以補充','join','札幌在哪裡？接著說，雙擊送出。'],
+ ['辨識原句','問完稍等，再往回轉表冠也能看','quote','札幌在哪裡？冬天去旅行要做什麼準備？'],
+ ['讀取回答','每頁五行，18 像素，約 7.6 秒換頁','answer','札幌是北海道的行政中心。冬天如果想在市區散步，可以從札幌車站出發，沿地下步行空間前往大通公園。遇到下雪的日子，可以走地下街避風，也方便隨時找間咖啡店休息。第 1 頁，共 2 頁。'],
+ ['讀到末頁','保留答案，準備聽下一句','last','走在積雪的街道上，記得選防滑的鞋子。第 2 頁，共 2 頁。即將續聽。'],
+ ['直接續問','亮起「● 請說」就能開口，不用按鍵','follow','走在積雪的街道上，記得選防滑的鞋子。請說，單擊暫停。'],
+ ['下一句原文','保留話題，等待 Gemini 回答','wait','那裡冬天會下雪嗎？回應中。'],
+ ['接著回答','接續札幌，還能再問','reply','會，札幌冬天常下雪。出發前可以再看當地天氣預報。請說，單擊暫停。'],
+ ['停下來讀','單擊或說「結束對話」，保留答案','pause','會，札幌冬天常下雪。出發前可以再看當地天氣預報。已暫停，雙擊繼續。'],
+ ['熄屏後再開','只讀回上次回答，雙擊才開始收音','again','重新開啟，顯示上一次的回答。會，札幌冬天常下雪。出發前可以再看當地天氣預報。雙擊開口，轉動回看。']
+];
+const integrated=[
+ ['說「導航」','選擇步行目的地','choice0','隨行導航。雙擊後說導航到某個地點。'],
+ ['說出地點','確認手機上的目的地','choice1','手機規劃前請確認目的地。'],
+ ['檢查路線','看過路線後才開始步行','choice2','路線已備妥。核對後說開始步行。'],
+ ['右轉','維持同一頁，更新方向和距離','road0','右轉 120 公尺，示範路。'],
+ ['單擊看進度','查看全程剩餘距離','road1','全程剩餘 450 公尺，第一段。'],
+ ['繼續直行','再單擊看路名','road2','直行 200 公尺，光明大道。'],
+ ['左轉','下一個轉彎','road3','左轉 80 公尺，河岸街。'],
+ ['經過圓環','確認出口與路標','road4','50 公尺後進入向陽圓環，第二出口。'],
+ ['已抵達','確認目的地入口','road5','已抵達，請確認所在位置。'],
+ ['失去連線時','過期的方向立即收起','choice4','正在重連，請先看手機。']
+];
+const memo=[
+ ['說「開始即時筆記」','眼鏡聽寫，逐段存到手機','pad0','即時筆記已經準備好。請說。'],
+ ['口述內容','看見正在聽，繼續說話','pad1','正在聽，單擊結束。'],
+ ['第一段','看見段數再接著說','pad2','已存到 Pixel。明天早上八點在台北車站集合。'],
+ ['接著記第二段','最近兩行留在鏡片','pad3','第 2 段已儲存。記得帶雨傘和水壺。'],
+ ['說「結束筆記」','或單擊結束','pad4','已存兩段筆記，雙擊繼續提問。'],
+ ['說「開始錄音」','先在 Pixel 確認','rec0','尚未收音。請先在 Pixel 按下開始。'],
+ ['手機收音','即時逐字稿回傳鏡片','rec1','Pixel 麥克風錄音中。明天早上八點在台北車站見面。'],
+ ['單擊結束','在手機確認錄音與逐字稿','rec2','已要求停止收音，請到隨行的筆記頁查看。']
+];
+const interpret=[
+ ['開始日文翻譯','在「隨行」雙擊，說出這句口令','live0','日文翻成繁中。請讓對方說話，原音不存到隨行。'],
+ ['顯示日文原句','眼鏡聽寫，Pixel 離線翻譯','live1','すみません、東京駅はどこですか？請問東京車站在哪裡？'],
+ ['等下一段','底部亮起「請說」就能接著說','live2','次の電車は何時に出発しますか？下一班火車幾點出發？'],
+ ['切換到英文','說出這句，或重新說「開始英文翻譯」','live3','英文翻成繁中，正在等下一段。'],
+ ['看英文與譯文','會暫時保留在手機翻譯頁','live4','Hello! 你好。'],
+ ['單擊結束','也可說「結束翻譯」','live5','已結束即時翻譯。雙擊繼續提問。']
+];
+// Same conservative row and payload limits as LensReader.wrap(…, true).
+function castRows(value){
+  const letters=Array.from(value.replace(/\r/g,'').replace(/\t/g,' ').replace(/^[\x00-\x20]+|[\x00-\x20]+$/g,''));
+  const rows=[];
+  for(let start=0;start<letters.length;){
+    if(letters[start]==='\n'){start++;continue}
+    let index=start,bytes=0,pixels=0,word=-1;
+    for(;index<letters.length;index++){
+      const c=letters[index],cp=c.codePointAt(0);if(c==='\n')break;
+      if(!/[a-z0-9'_]/i.test(c))word=-1;else if(word<0)word=index;
+      const w=/\p{Mn}/u.test(c)||cp===0x200d||cp===0xfe0f?0:cp>=128?32:/[0-9]/.test(c)?18:
+        'MWmw@%&#'.includes(c)?32:" ilI.,:;!|'".includes(c)?12:'fjrt()[]'.includes(c)?16:/[a-z]/.test(c)?21:26;
+      bytes+=cp<=127?1:cp<=2047?2:cp<=65535?3:4;pixels+=Math.ceil(w*3/4);
+      if(bytes>63||pixels>496){
+        if(word>start&&word<index&&letters.slice(start,word).join('').trim())index=word;
+        else if('，。！？、：；）」』】》〉'.includes(c)&&index>start+1&&/[\u2e80-\u9fff]/.test(letters[index-1]))index--;
+        break;
+      }
+    }
+    rows.push(letters.slice(start,index).join(''));start=index;
+  }
+  return rows;
+}
+const example='明天早上九點，在札幌車站北口碰面。記得帶上雨傘和暖暖包。抵達後沿著地下通道往大通公園走，再找間安靜的小店吃早餐。\n\n走到大通公園時先往東，抬頭能看見電視塔。我想在這裡拍一張照片，再沿著公園慢慢往西。回程若遇到大雪，就從地下街回車站。';
+const cast=[];
+function arrangeCast(){
+  const value=get('castText').value;
+  const rows=castRows(value);
+  put('letterCount',String(Array.from(value).length)+' 字');
+  cast.splice(0);
+  for(let j=0;j<rows.length;j+=5){
+    const part=rows.slice(j,j+5);
+    cast.push(['第 '+(cast.length+1)+' 頁',part.length+' 行文字',part]);
+  }
+  if(!cast.length)cast.push(['待機畫面','在文字框裡輸入一段話',[]]);
+}
+get('castText').value=example;arrangeCast();
+get('castText').oninput=()=>{arrangeCast();choose('cast')};
+get('fillCast').onclick=()=>{get('castText').value=example;arrangeCast();choose('cast')};
+get('eraseCast').onclick=()=>{get('castText').value='';arrangeCast();choose('cast');get('castText').focus()};
+const modes={talk,cast,subtitle,interpret,integrated,memo,hud:turns,walk,speech};
+let mode='talk',i=0,focused=false,interval=null;
+const lines=(text,x,y,px,weight,fill)=>'<text x="'+x+'" y="'+y+'" font-size="'+px+'" font-weight="'+weight+'" fill="'+fill+'" dominant-baseline="central">'+text+'</text>';
+function paint(){
+  const current=modes[mode][i];
+  let screen='',alt='';
+  if(mode==='cast'){
+    const rows=current[2],count=cast.length;
+    if(rows.length){
+      // Input can only enter the SVG as escaped text.
+      rows.forEach((value,j)=>{
+        const t=value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+        screen+=lines(t,14,19.5+j*33,18,400,'#00f800');
+      });
+      const counter=(i+1)+'/'+count,x=451-counter.length*8;
+      screen+=lines(i+1<count?'自動翻頁':'雙擊續問',14,182,14,500,'#00bb00');
+      screen+='<rect x="'+x+'" y="181" width="60" height="2" fill="#004300"/><rect x="'+x+'" y="181" width="'+Math.max(2,Math.trunc(60*(i+1)/count))+'" height="2" fill="#009a00"/>';
+      screen+=lines(counter,525-counter.length*8,182,13,500,'#00aa00');
+    }else screen='<image width="540" height="220" href="'+reader.start+'"/>';
+    alt=rows.join('')||'隨行待機';put('status',current[0]);put('pos','本機試排 · 每頁五行');
+  }else if(mode==='subtitle'){
+    const rows=current[2];
+    captionLayout.forEach((box,j)=>{
+      const value=rows[j].replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+      const g=box.gray;
+      screen+=lines(value,box.x,box.y+box.h/2,box.size,500,'rgb('+Math.round(g*.46)+','+g+','+Math.round(g*.62)+')');
+    });
+    alt=rows.filter(Boolean).join('，');put('status',current[0]);put('pos','小程式預覽 · 模擬原文');
+  }else if(['talk','interpret','integrated','memo'].includes(mode)){
+    screen='<image width="540" height="220" href="'+reader[current[2]]+'"/>';
+    alt=current[3];put('status',current[0]);put('pos','Spare 模擬器 · 示範文字');
+  }else if(mode!=='speech'){
+    const [dir,turn,dist,road]=current;
+    const sim=simulate(layout);sim.connect(mode==='walk'||i!==turns.length-1);sim.open();
+    if(sim.pending)sim.reply({mode:dir?'demo':'idle',dir:String(dir),turn,dist,road,ttl:'14'});
+    if(focused)sim.click();
+    const cells=Object.values(sim.cells).filter(e=>!e.hidden);
+    screen='<defs><filter id="ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".46 0 0 0 0  0 1 0 0 0  0 0 .62 0 0  1 0 0 0 0"/></filter></defs>';
+    for(const e of cells){
+      const box=' x="'+e.x+'" y="'+e.y+'" width="'+e.w+'" height="'+e.h+'"';
+      if(e.type==='image')screen+='<image'+box+' href="'+sprites[e.id]+'" filter="url(#ink)"/>';
+      const c='rgb('+Math.round(e.gray*.46)+','+e.gray+','+Math.round(e.gray*.62)+')';
+      if(e.type==='rect')screen+='<rect'+box+' fill="'+c+'"/>';
+      if(e.type==='text')screen+=lines(e.text,e.x,e.y+e.h/2,e.size,e.bold?700:500,c);
+    }
+    alt=[sim.cells.label.text,sim.cells.big.text,sim.cells.roadline.text].join('，');
+    get('focus').disabled=dir===0;
+    put('status',dir===0?'等待新資料，已清空箭頭':focused?'方向優先':'距離優先');
+    put('pos',mode==='walk'?String(i*5)+'–'+String((i+1)*5)+' 秒':'眼鏡小程式 · 設計預覽');sim.close();
+  }else{
+    const [title,body]=current;
+    screen=lines(title,34,body?56:101,30,600,'#80ff9e');
+    if(body)screen+=lines(body,34,140,32,600,'#80ff9e');
+    alt=title+(body?'　'+body:'');put('status',body?'接續顯示回答':'辨識完成，先顯示原句');put('pos','Spare 原生對話區示意');
+  }
+  get('display').innerHTML=screen;get('display').setAttribute('aria-label',alt);
+  put('index',String(i+1).padStart(2,'0')+' / '+String(modes[mode].length).padStart(2,'0'));
+  put('focus',focused?'放大距離':'放大方向');get('focus').setAttribute('aria-pressed',String(focused));
+  for(const [n,btn] of Array.from(get('steps').children).entries()){
+    btn.setAttribute('aria-pressed',String(i===n));
+    if(i===n){
+      const box=get('steps');
+      if(btn.offsetTop+btn.offsetHeight-box.offsetTop>box.scrollTop+box.clientHeight)box.scrollTop=btn.offsetTop-box.offsetTop+btn.offsetHeight-box.clientHeight;
+      else if(btn.offsetTop-box.offsetTop<box.scrollTop)box.scrollTop=btn.offsetTop-box.offsetTop;
+    }
+  }
+}
+function stop(){if(interval!==null)clearInterval(interval);interval=null;put('play','▶　播放示範')}
+function moveBy(d){i=(i+d+modes[mode].length)%modes[mode].length;paint()}
+function choose(key,step=1){
+  stop();mode=key;i=Number.isInteger(step)&&step>=1&&step<=modes[key].length?step-1:0;focused=false;
+  for(const id of Object.keys(modes))get(id).setAttribute('aria-pressed',String(id===key));
+  const nav=key==='hud'||key==='walk';get('focus').hidden=!nav;get('steps').replaceChildren();get('steps').scrollTop=0;
+  get('castEditor').hidden=key!=='cast';
+  const details={
+    cast:['隨行  /  文字投放','每頁五行','在 Pixel 上選「只投文字」再按「投到鏡片」','這個預覽可以試排文字，不會送到手機、眼鏡或 Gemini。實機請開眼鏡上的「隨行」。看到手機顯示「小程式已讀取」後，轉表冠翻頁。'],
+    talk:['隨行  /  Gemini','雙擊一次，接著聊','要看全螢幕，先從眼鏡應用列表打開「隨行」','保持 Pixel 解鎖，雙擊開始。「● 接著說」時可補充同一題，或雙擊提前送出。回答後看到「● 請說」就能問下一題。單擊暫停收音，往回轉看原句，長按三秒退出。此處為加速示範，不會收音。'],
+    subtitle:['隨行字幕','從原文到繁中','在 Spare 看原文，再由隨行逐句翻譯','需另裝眼鏡「隨行字幕」。取得對方同意後，手機選「接收即時字幕」，在 Spare 設定相同的辨識語言和本機識別，再按開始。每次定稿只會送來最後 63 個位元組。示範中的文字為測試資料，時間經過調整。'],
+    interpret:['隨行  /  分段翻譯','原文與繁中','在眼鏡裡說「開始日文翻譯」或「開始英文翻譯」','請先取得對方同意，解鎖 Pixel。眼鏡由 Spare 分段辨識，隨行在手機翻成繁中。要能收到正確的外文原句才可用。這組畫面來自 Spare 模擬器，使用虛構原文，沒有測試實際收音。'],
+    integrated:['隨行  /  導航','步行指引','留在對話裡，說「步行導航到台北車站」','手機確認目的地、按「使用所在位置規劃」，核對路線後按「確認路線，開始步行」。單擊看進度，雙擊能提問或說「結束導航」。靜止時可先說「測試導航箭頭」，不會定位。請勿開車使用。'],
+    memo:['隨行  /  筆記','兩種收音方式','眼鏡筆記只留文字，手機錄音可回放','眼鏡聽寫會經 Spare 處理。需要保留原音時，先取得在場者同意，在 Pixel 按「開始錄音＋即時筆記」。手機離線轉成文字，加密留在本機。鎖屏後錄音仍會繼續，可從系統通知停止。'],
+    hud:['隨行導航','示範路線','在眼鏡上，單擊切換重點','這是眼鏡小程式的設計預覽，使用同一套圖示和程式。實機需安裝「隨行導航」。畫面隨視線移動，路口箭頭無法固定在真實車道。雙擊退出。'],
+    walk:['隨行導航','40 秒示範','同一個畫面更新距離和方向','靜止時在眼鏡開啟「隨行導航」，再到 Pixel 的「導航」按「播放 40 秒示範」。每 5 秒切換到下一步，沒有使用定位或網路路線。真實步行時由手機依 Google Maps 路線和定位計算。'],
+    speech:['Pixel Gemini','問答順序','原句和回答在同一個對話裡','讓 Pixel 保持解鎖，長按眼鏡語音鍵提問，等 Gemini 回答後直接追問。Spare 完成辨識後才有原句。文字會依序加入原生對話區，實際換行、捲動和朗讀由 Spare 控制。圖表留在手機。']
+  };
+  ['kind','listTitle','headline','hint'].forEach((id,n)=>put(id,details[key][n]));
+  modes[key].forEach((item,n)=>{
+    const b=document.createElement('button');
+    let label=nav?[item[1]+'　'+item[2],item[3]]:[item[0],item[1]||'已辨識，等待回答'];
+    b.innerHTML=(nav?'<img alt="" src="'+sprites[symbols[item[0]]]+'">':'<span class="number">'+String(n+1).padStart(2,'0')+'</span>')+'<span><strong>'+label[0]+'</strong><small>'+label[1]+'</small></span>';
+    b.onclick=()=>{stop();i=n;paint()};get('steps').append(b);
+  });
+  paint();
+}
+for(const id of Object.keys(modes))get(id).onclick=()=>choose(id);
+get('prev').onclick=()=>{stop();moveBy(-1)};
+get('next').onclick=()=>{stop();moveBy(1)};
+get('focus').onclick=()=>{focused=!focused;paint()};
+get('play').onclick=()=>{
+  if(interval!==null){stop();return}
+  if(i===modes[mode].length-1){i=0;paint()}
+  put('play','Ⅱ　暫停示範');
+  interval=setInterval(()=>{if(i===modes[mode].length-1){stop();return}moveBy(1);if(i===modes[mode].length-1&&mode!=='walk')stop()},mode==='speech'?2200:mode==='walk'?5000:3100);
+};
+document.addEventListener('keydown',e=>{if(e.target===get('castText')||e.isComposing)return;if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();stop();moveBy(e.key==='ArrowRight'?1:-1)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+function fromLink(){
+  const link=typeof location!=='undefined'?location.hash:'';
+  const hit=/^#([a-z]+)(?:\/([1-9][0-9]?))?$/.exec(link);
+  if(hit&&Object.hasOwn(modes,hit[1]))choose(hit[1],Number(hit[2]||1));
+  else choose('talk');
+}
+if(typeof window!=='undefined')window.addEventListener('hashchange',fromLink);
+fromLink();
+</script></body></html>

@@ -1,0 +1,674 @@
+{
+  "id": "dev.fixture.field",
+  "name": "隨行",
+  "version_name": "1.0.0",
+  "version": 1,
+  "min_api": 4,
+  "data_version": 1,
+  "description": "雙擊表冠問 Gemini，答完自動續聽。單擊暫停，轉表冠翻頁，長按三秒退出。可從 Pixel「隨行」直接投放文字。",
+  "permissions": [
+    "agent",
+    "microphone",
+    "screen",
+    "keys"
+  ],
+  "requests": [
+    {
+      "name": "voice",
+      "kind": "agent",
+      "method": "POST",
+      "voice": true,
+      "path": "part",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "readpage",
+      "kind": "agent",
+      "method": "GET",
+      "path": "front/{arg}",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "receipt",
+      "kind": "agent",
+      "method": "GET",
+      "path": "seen/{arg}",
+      "fields": {
+        "ack": "ack"
+      }
+    },
+    {
+      "name": "permit",
+      "kind": "agent",
+      "method": "GET",
+      "path": "ready/{arg}",
+      "fields": {
+        "allow": "allow"
+      }
+    },
+    {
+      "name": "cancelmic",
+      "kind": "dictate"
+    },
+    {
+      "name": "senddraft",
+      "kind": "agent",
+      "method": "POST",
+      "path": "commit",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "dropdraft",
+      "kind": "agent",
+      "method": "POST",
+      "path": "discard",
+      "fields": {
+        "ack": "tag"
+      }
+    },
+    {
+      "name": "poller",
+      "path": "hud/{arg}",
+      "kind": "agent",
+      "method": "GET",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "writepad",
+      "path": "pad",
+      "kind": "agent",
+      "method": "POST",
+      "voice": true,
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "closepad",
+      "path": "seal",
+      "kind": "agent",
+      "method": "POST",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "endrec",
+      "path": "endrec",
+      "kind": "agent",
+      "method": "POST",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    }
+  ],
+  "ui": [
+    {
+      "id": "line0",
+      "type": "text",
+      "x": 14,
+      "y": 3,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "line1",
+      "type": "text",
+      "x": 14,
+      "y": 36,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "line2",
+      "type": "text",
+      "x": 14,
+      "y": 69,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "line3",
+      "type": "text",
+      "x": 14,
+      "y": 102,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "line4",
+      "type": "text",
+      "x": 14,
+      "y": 135,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "statebar",
+      "type": "image",
+      "src": "ui17.png",
+      "x": 14,
+      "y": 174,
+      "w": 76,
+      "h": 16
+    },
+    {
+      "id": "track",
+      "type": "rect",
+      "x": 427,
+      "y": 181,
+      "w": 60,
+      "h": 2,
+      "gray": 52
+    },
+    {
+      "id": "meter",
+      "type": "rect",
+      "x": 427,
+      "y": 181,
+      "w": 3,
+      "h": 2,
+      "gray": 154
+    },
+    {
+      "id": "digit0",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 517,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit1",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 509,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit2",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 501,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit3",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 493,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit4",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 485,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit5",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 477,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit6",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 469,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit7",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 461,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "digit8",
+      "type": "image",
+      "src": "ui00.png",
+      "x": 453,
+      "y": 174,
+      "w": 8,
+      "h": 16,
+      "hidden": true
+    },
+    {
+      "id": "bar0",
+      "type": "rect",
+      "x": 212,
+      "y": 43,
+      "w": 7,
+      "h": 14,
+      "gray": 204
+    },
+    {
+      "id": "bar1",
+      "type": "rect",
+      "x": 227,
+      "y": 33,
+      "w": 7,
+      "h": 34,
+      "gray": 204
+    },
+    {
+      "id": "bar2",
+      "type": "rect",
+      "x": 242,
+      "y": 21,
+      "w": 7,
+      "h": 58,
+      "gray": 204
+    },
+    {
+      "id": "bar3",
+      "type": "rect",
+      "x": 257,
+      "y": 35,
+      "w": 7,
+      "h": 30,
+      "gray": 204
+    },
+    {
+      "id": "bar4",
+      "type": "rect",
+      "x": 272,
+      "y": 28,
+      "w": 7,
+      "h": 44,
+      "gray": 204
+    },
+    {
+      "id": "bar5",
+      "type": "rect",
+      "x": 287,
+      "y": 19,
+      "w": 7,
+      "h": 62,
+      "gray": 204
+    },
+    {
+      "id": "bar6",
+      "type": "rect",
+      "x": 302,
+      "y": 36,
+      "w": 7,
+      "h": 28,
+      "gray": 204
+    },
+    {
+      "id": "bar7",
+      "type": "rect",
+      "x": 317,
+      "y": 43,
+      "w": 7,
+      "h": 14,
+      "gray": 204
+    },
+    {
+      "id": "lead",
+      "type": "text",
+      "x": 5,
+      "y": 85,
+      "w": 530,
+      "h": 33,
+      "size": 18,
+      "align": "center",
+      "bold": false,
+      "gray": 255,
+      "text": "隨行  ·  Gemini"
+    },
+    {
+      "id": "tip",
+      "type": "text",
+      "x": 7,
+      "y": 129,
+      "w": 526,
+      "h": 33,
+      "size": 18,
+      "align": "center",
+      "bold": false,
+      "gray": 183,
+      "text": "雙擊表冠開始，答完接著說"
+    },
+    {
+      "id": "shaft",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "elbow",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "tail",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin0",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin1",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin2",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin3",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin4",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin5",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin6",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin7",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin8",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin9",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin10",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin11",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "fin12",
+      "type": "rect",
+      "x": 40,
+      "y": 54,
+      "w": 6,
+      "h": 10,
+      "radius": 2,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "halo",
+      "type": "rect",
+      "x": 39,
+      "y": 48,
+      "w": 96,
+      "h": 96,
+      "radius": 48,
+      "border": 11,
+      "gray": 255,
+      "hidden": true
+    },
+    {
+      "id": "divider",
+      "type": "rect",
+      "x": 160,
+      "y": 21,
+      "w": 2,
+      "h": 147,
+      "radius": 0,
+      "gray": 90,
+      "hidden": true
+    },
+    {
+      "id": "mark",
+      "type": "image",
+      "src": "ui23.png",
+      "x": 238,
+      "y": 31,
+      "w": 64,
+      "h": 38,
+      "hidden": true
+    },
+    {
+      "id": "watch",
+      "type": "text",
+      "x": 14,
+      "y": 33,
+      "w": 121,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 165,
+      "text": "",
+      "hidden": true
+    },
+    {
+      "id": "cell",
+      "type": "text",
+      "x": 405,
+      "y": 33,
+      "w": 121,
+      "h": 33,
+      "size": 18,
+      "align": "right",
+      "bold": false,
+      "gray": 165,
+      "text": "",
+      "hidden": true
+    }
+  ]
+}

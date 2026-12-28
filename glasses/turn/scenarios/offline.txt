@@ -1,0 +1,19 @@
+connect 0
+open
+shot offline
+connect 1
+tick 1200
+reply _err=noagent
+shot agent
+tick 1200
+reply _err=net
+shot network
+tick 1200
+reply tag=3 dir=5 turn=靠右 dist=60公尺 road=示範路 mode=demo ttl=2
+shot connected
+tick 2600
+shot expired
+close
+open
+shot fresh
+close

@@ -1,0 +1,11 @@
+This app includes unmodified native libraries from Vosk Android 0.3.75
+and the Vosk small Chinese model 0.22, both licensed under Apache 2.0.
+Vosk is developed by Alpha Cephei and its contributors.
+https://github.com/alphacep/vosk-api
+https://alphacephei.com/vosk/models
+https://repo.maven.apache.org/maven2/com/alphacephei/vosk-android/0.3.75/
+
+The app uses the Vosk C interface locally. The Java bindings and JNA are
+not packaged. No Vosk service is contacted on the phone.
+A copy of the Apache License 2.0 accompanies this notice in LICENSE.txt
+in the APK, and in android/opencc/LICENSE.txt in the source archive.

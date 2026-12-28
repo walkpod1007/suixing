@@ -1,0 +1,8 @@
+connect 1
+open
+tick 120
+reply tag=1 info=99999000200020002d r0=繁體中文測試Ag123 r1=繁體中文測試Ag123 r2=繁體中文測試Ag123 r3=繁體中文測試Ag123 r4=繁體中文測試Ag123
+tick 1350
+shot typography
+tick 100
+close

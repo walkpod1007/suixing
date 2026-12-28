@@ -1,0 +1,18 @@
+connect 1
+open
+tick 100
+reply tag=1 info=00012000100010002w r0=札幌現在有下雪嗎？ r1= r2= r3= r4=
+tick 200
+shot waiting
+tick 1250
+reply tag=1000120001 info=00012000200020002d r0=我沒查到最新雪況， r1=可以再確認目前的天氣。 r2= r3= r4=
+tick 450
+shot reply
+tick 80000
+close
+open
+tick 150
+reply tag=1 info=00012000200020002d r0=我沒查到最新雪況， r1=可以再確認目前的天氣。 r2= r3= r4=
+tick 200
+shot reopened
+close

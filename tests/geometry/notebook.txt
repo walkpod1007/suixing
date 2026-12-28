@@ -1,0 +1,29 @@
+connect 1
+open
+tick 150
+reply tag=1 info=00000000100010001i r4=
+tick 1400
+dblclick
+tick 1400
+tick 2500
+reply tag=26441 info=26441000100010002p r0=開始即時筆記 r1= r2= r3= r4=
+tick 4050
+reply tag=126441 info=26441000000060000b r0=●即時筆記·00:00 r1=開始說話，逐段儲存 r2= r3= r4=單擊結束·只存文字
+tick 1400
+shot ready
+data 0 st=rec tx=明天早上
+tick 240
+shot active
+tick 1700
+reply tag=400126441 info=26441000100060000b r0=●即時筆記·00:04 r1=第1段已存到Pixel r2=明天早上八點在台北車站集合。 r3= r4=單擊結束·只存文字
+tick 1250
+shot first
+tick 2250
+reply tag=400226441 info=26441000200060000b r0=●即時筆記·00:08 r1=第2段已存到Pixel r2=明天早上八點在台北車站集合。 r3=記得帶雨傘和水壺。 r4=單擊結束·只存文字
+tick 1210
+shot two
+tick 2000
+reply tag=400326441 info=00000000000000000z r0=已存2段筆記 r1=雙擊繼續提問
+tick 140
+shot stored
+close

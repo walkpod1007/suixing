@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#081411">
+<meta name="referrer" content="no-referrer">
+<title>隨行 Suixing｜RayNeo iO 眼鏡的 Android 夥伴</title>
+<meta name="description" content="用 RayNeo iO 問手機上的 Gemini，把繁中回答帶回鏡片。試按表冠、下載 Android 版，從基本問答到全螢幕、日英字幕與步行提示。">
+<meta property="og:title" content="隨行 Suixing｜把 Gemini 的回答戴在眼前">
+<meta property="og:description" content="給 RayNeo iO 使用者的繁中安裝手冊與互動鏡片示範。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<link rel="icon" href="glasses.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="sapporo.webp" as="image">
+<script defer src="site.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">跳至主要內容</a>
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5H6m13 0v13"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor" stroke-width="1.2"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 11H3v10h18V11h-2"/></symbol>
+<symbol id="git" viewBox="0 0 24 24"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 8v8m12-8c0 7-10 3-12 9"/></symbol>
+</svg>
+<header id="top">
+  <nav class="wrap topnav" aria-label="主選單">
+    <a class="brand" href="#top" aria-label="隨行首頁"><img src="glasses.svg" width="46" height="46" alt=""><strong>隨行</strong><span>Suixing</span></a>
+    <div class="anchors"><a href="#features">功能體驗</a><a href="#install">安裝教學</a><a href="#faq">常見問題</a></div>
+    <div class="actions"><a class="repo" data-github href="https://github.com/walkpod1007/suixing"><svg><use href="#git"/></svg>GitHub<svg><use href="#out"/></svg></a><button class="share" type="button" aria-label="分享這份指南" title="分享這份指南" hidden><svg><use href="#share"/></svg></button></div>
+  </nav>
+</header>
+<main id="main">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div class="intro">
+      <div class="rubric"><i></i> RAYNEO iO <b>×</b> ANDROID</div>
+      <h1 id="hero-title">隨口問，<br>抬眼看<span>。</span></h1>
+      <p>戴上眼鏡，問手機裡的 Gemini。<br>繁中回答就在眼前，下一句接著聊。</p>
+      <div class="ctas"><a class="btn mint" href="#install">開始安裝<svg><use href="#arrow"/></svg></a><a class="btn glass" href="practice.html"><svg><use href="#play"/></svg>試按表冠</a></div>
+      <p class="edition">隨行 v1.0.1　·　個人非商業使用　·　需搭配 Spare</p>
+    </div>
+    <div class="viewfinder" aria-label="互動鏡片示意">
+      <div class="hud">
+        <i></i><i></i><i></i><i></i>
+        <div id="lens" aria-live="polite" aria-atomic="true"><small>日文 → 繁中</small><span lang="ja">次は、西４丁目です。</span><strong>下一站是西四丁目。</strong></div>
+      </div>
+      <div class="scene-nav"><div class="modes" aria-label="切換示範" role="group">
+      <button type="button" data-scene="0" aria-pressed="true">字幕</button>
+      <button type="button" data-scene="1" aria-pressed="false">問答</button>
+      <button type="button" data-scene="2" aria-pressed="false">導航</button>
+      </div><a class="lens-more" id="lens-link" href="preview.html#subtitle">鏡片示意 ↗</a></div>
+    </div>
+  </div>
+</section>
+<section class="introbar" aria-label="開始前須知"><div class="wrap">
+ <div><span aria-hidden="true">01</span><div><strong>Android 手機</strong><p>以 Pixel 9 驗證，建議 Android 12 以上。</p></div></div>
+ <div><span aria-hidden="true">02</span><div><strong>RayNeo iO ＋ Spare</strong><p>保留 Spare，負責眼鏡配對、收音和顯示。</p></div></div>
+ <div><span aria-hidden="true">03</span><div><strong>手機上的 Gemini</strong><p>基本問答免 API 金鑰，須解鎖手機並連網。</p></div></div>
+</div></section>
+<section class="wrap features section" id="features">
+  <div class="eyebrow">01　/　功能體驗</div>
+  <div class="heading"><h2>鏡片上，能看見什麼？</h2><a class="textlink" href="preview.html">看完整鏡片示範 <svg><use href="#arrow"/></svg></a></div>
+  <div class="featuregrid">
+    <div class="choose" role="group" aria-label="選擇隨行功能">
+      <button type="button" aria-pressed="true" data-feature="chat"><span>01</span>Gemini 連續對話</button>
+      <button type="button" aria-pressed="false" data-feature="maps"><span>02</span>Google 步行導航</button>
+      <button type="button" aria-pressed="false" data-feature="translate"><span>03</span>日英翻譯</button>
+      <button type="button" aria-pressed="false" data-feature="caption"><span>04</span>眼鏡雙語字幕</button>
+      <button type="button" aria-pressed="false" data-feature="notes"><span>05</span>錄音與筆記</button>
+      <button type="button" aria-pressed="false" data-feature="movie"><span>06</span>文字投放與錄影</button>
+      <button type="button" aria-pressed="false" data-feature="notices"><span>07</span>指定通知</button>
+      <button type="button" aria-pressed="false" data-feature="panel"><span>08</span>自訂起始面板</button>
+    </div>
+    <article class="visual" aria-label="Android 手機與鏡片畫面">
+      <div class="phone"><img width="624" height="1387" src="chat.webp" alt="隨行的 Gemini 對話首頁，Android 模擬器示範" id="phone"></div>
+      <div class="description" aria-live="polite" aria-atomic="true">
+        <span class="status" id="status">全螢幕小程式</span>
+        <h3 id="feature-title">雙擊一次，接著問。</h3>
+        <div class="sample" id="sample">「札幌在哪裡？」<br>「那裡冬天會下雪嗎？」</div>
+        <p id="story">打開眼鏡裡的「隨行」後雙擊表冠。看到「請說」，接著追問即可。轉動表冠能回看原句，單擊暫停。</p>
+        <p class="constraint" id="limit">同一天沿用一串 Gemini 對話。隨行在手機加密保留最近七天問答，Google 帳戶紀錄另行管理。</p>
+        <a id="more" class="textlink" href="practice.html">練習連續問答 <svg><use href="#arrow"/></svg></a>
+      </div>
+    </article>
+  </div>
+  <p class="credit">畫面取自 Android 模擬器，使用虛構對話和示範路線。封面為 AI 生成街景，鏡片示意可以切換。</p>
+</section>
+<section class="install section" id="install"><div class="wrap">
+<div class="eyebrow">02　/　安裝教學</div>
+<div class="heading"><h2>先讓第一句話上鏡片。</h2></div>
+<div class="steps">
+<aside>
+ <div class="release">
+   <img src="glasses.svg" width="72" height="72" alt="">
+   <h3>隨行 <span>Android</span></h3>
+   <p>v1.0.1 <span>·</span> 226 MiB <span>·</span> 內含日英離線翻譯</p>
+   <a class="btn mint" data-apk href="https://github.com/walkpod1007/suixing/releases/tag/v1.0.1"><svg><use href="#download"/></svg>前往下載 Android APK</a>
+   <a data-github href="https://github.com/walkpod1007/suixing/blob/main/docs/release.md" class="textlink">查看發行說明 <svg><use href="#out"/></svg></a>
+   <details class="digest"><summary>核對安裝檔與簽章</summary>
+    <p>套件名稱 <code>com.dog3c.field</code><br>僅支援 arm64-v8a 與 x86_64。</p>
+    <span>APK SHA-256</span><code id="sha">cbe855668e18bb39033801ea79ddc5c9c70bc35d63a464c567c8d20cdb547a06</code>
+    <button class="copy" data-copy="sha" type="button" hidden>複製校驗碼</button>
+    <span>簽章憑證 SHA-256</span><code>834ef5cef2991f76a92ce28bd0266b3687ba52f96b007f212e865517c0cea3db</code>
+   </details>
+ </div>
+ <p class="caution">這是社群自製的 APK。只從本專案的 GitHub Releases 下載。請確認來源和權限用途，保留 Android 安全檢查。</p>
+ <figure class="scan"><img src="phone.svg" width="135" height="135" alt="掃描開啟隨行安裝教學"><figcaption><strong>換到手機繼續</strong>用 Android 相機掃描，開啟這份安裝指南。<span>dev.life-os.work</span></figcaption></figure>
+</aside>
+<div class="guide">
+ <section id="phone-install"><div class="unit"><b>1</b><h3>在手機上先試一次</h3></div>
+  <p>在 Android 手機前往 GitHub 的發行頁，展開 Assets，下載 <code>RayNeo-Field.apk</code>，核對後開啟安裝。打開「隨行 → 即時翻譯」，選日文或英文，按「試譯例句」。這一步不需要眼鏡、麥克風或 Gemini。</p>
+  <div class="result">譯文會出現在手機上。例如「請問東京車站在哪裡？」</div>
+ </section>
+ <section id="connect"><div class="unit"><b>2</b><h3>用 Spare 連接 RayNeo iO</h3></div>
+  <ol>
+   <li>安裝 <a href="https://spare.cool/io/">Spare Android 版</a>，依官方指引完成眼鏡配對。已配對就沿用原本連線。</li>
+   <li>打開「隨行 → 設定眼鏡連線」，按「啟動眼鏡連線」，允許附近裝置。選「第一次設定 · 複製連線資料」。</li>
+   <li>到 Spare「我的 → 開發者 → 第三方 Agent」，貼上整行並測試。開啟「由 Agent 直接回答」和「允許 Agent 主動推送」。</li>
+   <li>長按眼鏡的語音鍵，說「測試連線」。這句由手機本機回答。</li>
+  </ol>
+  <div class="result">鏡片顯示「隨行已接上眼鏡」。基本問答不用填小程式 ID。</div>
+  <p class="minor">連線資料含這支手機專用的通行碼，只貼到同一支手機的 Spare。請勿傳給別人或貼上 GitHub。</p>
+ </section>
+ <section id="gemini"><div class="unit"><b>3</b><h3>讓 Gemini 回答</h3></div>
+  <p>先在 <a href="https://play.google.com/store/apps/details?id=com.google.android.apps.bard&hl=zh_TW">Gemini Android App</a> 登入，確認能正常問答。在隨行的「眼鏡連線」開啟 Gemini 文字顯示設定，閱讀系統說明後，自行決定是否啟用「隨行 · Gemini 文字顯示」。</p>
+  <p>這項無障礙服務能讀取和操作畫面。隨行會在你發問或找回對話時操作 Gemini，送出問題、找今天的專屬標題、擷取本輪文字。手機須解鎖，讓 Gemini 保持在前景。</p>
+  <div class="result">長按語音鍵問「札幌在哪裡？」。鏡片會在 Spare 小視窗顯示文字，圖片留在手機上。</div>
+  <p class="minor">若 Android 限制啟用，先讀 <a href="https://support.google.com/android/answer/12623953?hl=zh-Hant">Google 的受限制設定說明</a>。未開啟這項服務時，仍可用本機翻譯和錄音。</p>
+ </section>
+ <section id="workshop" class="extension">
+ <div class="unit"><b>＋</b><h3>想要全螢幕與自動續問？</h3></div>
+ <p>眼鏡小程式須另外安裝，目前未在工坊商店上架。使用自己的開發者帳號製作私人版即可，不必更動韌體。</p>
+ <details open><summary>用自己的工坊專案安裝</summary>
+ <ol>
+  <li>在 <a href="https://github.com/owenc1122/spare-io/blob/main/workshop/AGENTS.md">Spare 創意工坊</a> 用自己的帳號建立私人專案。先建 <code>field</code> 即可，需要字幕再建 <code>caption</code>。</li>
+  <li>取得<a data-github href="https://github.com/walkpod1007/suixing/tree/main/glasses">眼鏡端原始碼</a>，保留工坊分配的 ID。下方工具可在瀏覽器內產生專用的 <code>app.json</code>，不會送出所填的 ID。</li>
+  <li>把專案檔放進你自己的工坊專案，編譯、模擬，選擇安裝到自己的眼鏡。在手機 Spare「創意工坊 → 開發者」確認安裝。</li>
+  <li>手機開「隨行 → 眼鏡連線 → 設定眼鏡小程式 ID」，把 <code>app.json</code> 的 <code>id</code> 填到對應欄位，儲存後再啟動連線。</li>
+  <li>眼鏡應用列表單擊「隨行」，雙擊一次表冠，看到「請說」再問。回答後看到「請說」就直接追問。單擊暫停，長按三秒離開。</li>
+ </ol>
+ <a href="workshop.html" class="btn dark">準備眼鏡小程式 <svg><use href="#arrow"/></svg></a>
+ <a data-github class="textlink" href="https://github.com/walkpod1007/suixing/blob/main/docs/workshop.md">完整工坊教學 <svg><use href="#out"/></svg></a>
+ </details>
+ </section>
+</div></div>
+</div></section>
+<section class="wrap section faq" id="faq">
+ <div><div class="eyebrow">03　/　常見問題</div><h2>使用前，<br>你可能會想問。</h2></div>
+ <div class="questions">
+ <details><summary>需要 Mac、MiniMax 金鑰，或付費的 Gemini API 嗎？</summary>
+ <p>日常問答只需同一支 Android 手機上的 Spare、隨行和 Gemini。使用 Gemini App 的文字對話，受 Google 帳戶與用量限制。MiniMax 是選用模式，要自行設定金鑰並負擔用量，不會自動切換。首次製作眼鏡小程式建議使用電腦。</p></details>
+ <details><summary>為什麼按兩下還是小視窗？可以移除 Spare 嗎？</summary>
+ <p>這版依賴 Spare 的配對、聽寫和鏡片通道。首頁雙擊由 Spare 的快捷設定決定。要連續問答，先從眼鏡應用列表打開「隨行」，再雙擊表冠。停頓時看到「接著說」還有約三秒可以補充，靜默約十五秒後暫停續聽。</p></details>
+ <details><summary>關閉眼鏡後，今天的對話還在嗎？</summary>
+ <p>隨行會按日期尋找「隨行 月/日」。找不到時，先在手機打開今天那一串。建議保留日期標題。手機加密保留七天問答，估算接近 20 萬 token 時以近期摘錄交接。也可在七天紀錄選 /new。這是隨行的估算，Gemini 本身的容量與帳戶紀錄另計。</p></details>
+ <details><summary>手機有回答，但眼鏡沒顯示怎麼辦？</summary>
+ <p>先說「測試連線」。沒收到就檢查藍牙、隨行的眼鏡連線、Spare 第三方 Agent 和主動推送。基本問答成功但全螢幕沒反應，檢查小程式 ID。若只有圖片或圖表，請再問「用一句話說明」。Gemini 改版、鎖屏、未送出的草稿都可能影響讀取。</p></details>
+ <details id="maps-faq"><summary>導航一定要自己的 Google 金鑰嗎？</summary>
+ <p>說「打開 Google 地圖」可叫出手機上的 Maps。持續顯示鏡片轉向需要全螢幕或導航小程式、使用期間的精確位置和自己的 <a href="https://developers.google.com/maps/documentation/routes/usage-and-billing">Google Routes API 金鑰與帳務</a>，用量可能收費。請在進階設定加入受限金鑰。箭頭是鏡片提示，請在安全處停下查看，勿在駕駛時使用。</p></details>
+ <details><summary>眼鏡聽到的日文、英文能即時翻成繁中嗎？</summary>
+ <p>手機能離線翻譯日英文字。「隨行字幕」是實驗功能，需先在手機選語言並同意接收，再配合 Spare 同語言的即時字幕。原文先出現，定稿後才分段傳回手機翻譯，長句可能延遲。跨裝置的完整實戴效果仍待驗證。</p></details>
+ <details id="data-faq"><summary>聲音、定位、通知和問答會傳到哪裡？</summary>
+ <p>眼鏡語音由 Spare 依你的聽寫設定處理。問答送到你選的服務。步行規劃和重算會傳位置與目的地給 Google。手機錄音需手動開始，錄音前請取得在場者同意。錄音與筆記留在手機，另行刪除。通知預設關閉，開啟後僅轉送指定來源。離開眼鏡畫面不會停止手機錄音或導航，請在手機確認停止。</p>
+ <a data-github class="textlink" href="https://github.com/walkpod1007/suixing/blob/main/docs/privacy.md">資料與權限說明 <svg><use href="#out"/></svg></a></details>
+ </div>
+</section>
+</main>
+<footer><div class="wrap footgrid">
+<div><a href="#top" class="brand"><img alt="" src="glasses.svg" width="40" height="40"><strong>隨行</strong><span>Suixing</span></a><p>獨立社群專案，與 RayNeo、Spare 或 Google 無官方合作關係。</p></div>
+<div class="sources"><a data-github href="https://github.com/walkpod1007/suixing">GitHub ↗</a><a href="https://spare.cool/io/agent/">Spare Agent 文件 ↗</a><a href="https://github.com/owenc1122/spare-io">啟動器來源 ↗</a><a href="#top">回頂端 ↑</a></div>
+<small>部分啟動器介面沿用 Spare io，依 <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a> 提供。Required Notice: Copyright (c) 2026 Technologie Spare inc. (<a href="https://spare.cool">https://spare.cool</a>)</small>
+</div></footer>
+<div id="message" role="status" aria-live="polite"></div>
+</body>
+</html>

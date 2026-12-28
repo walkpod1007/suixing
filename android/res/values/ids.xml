@@ -1,0 +1,24 @@
+<resources>
+    <item name="recover_today" type="id"/>
+    <item name="direct_next" type="id"/>
+    <item name="language_ja" type="id"/>
+    <item name="language_en" type="id"/>
+    <item name="caption_start" type="id"/>
+    <item name="caption_stop" type="id"/>
+    <item name="test_dialogue" type="id"/>
+    <item name="test_fixed_text" type="id"/>
+    <item name="test_local_weather" type="id"/>
+    <item name="open_preferences" type="id"/>
+    <item name="lens_preview" type="id"/>
+    <item name="lens_expand" type="id"/>
+    <item name="lens_project" type="id"/>
+    <item name="lens_advance" type="id"/>
+    <item name="lens_previous" type="id"/>
+    <item name="display_mode" type="id"/>
+    <item name="question_mode" type="id"/>
+    <item name="lens_composer" type="id"/>
+    <item name="lens_submit" type="id"/>
+    <item name="lens_withdraw" type="id"/>
+    <item name="lens_status" type="id"/>
+    <item name="lens_clear" type="id"/>
+</resources>

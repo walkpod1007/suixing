@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="lens_access_description">將 Gemini 的文字回答顯示在 RayNeo 眼鏡。只在你透過隨行提問或找回今天的對話、Pixel 解鎖時操作前景的 Gemini。替隨行對話命名，按日期從側欄接回、送出你的問題並取得對應回答。Gemini 的介面由 Google 應用程式承載。隨行不會讀取通知、擷取螢幕或開啟麥克風。可在 Android 無障礙設定隨時停用。</string>
+</resources>
