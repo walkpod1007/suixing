@@ -10,6 +10,41 @@ import org.json.*;
 import static com.dog3c.field.Command.Kind.*;
 
 public final class PhoneTest {
+  // The Android fixture separately decodes real screenshots with PyAV.
+  // Exercise the writer and the app's index reader at every timing boundary.
+  static void alphaTimeline()throws IOException{
+    File movie=File.createTempFile("lens-test-",".mov");
+    try{
+      java.awt.image.BufferedImage screen=new java.awt.image.BufferedImage(
+          AlphaMovie.WIDTH,AlphaMovie.HEIGHT,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+      screen.setRGB(53,24,0x7f00ff00);
+      ByteArrayOutputStream buf=new ByteArrayOutputStream();
+      javax.imageio.ImageIO.write(screen,"png",buf);
+      byte[] png=buf.toByteArray();
+      AlphaMovie.write(movie,new int[]{1700,2700,2200,2050,1350},(i,out)->out.write(png));
+      try(RandomAccessFile f=new RandomAccessFile(movie,"rw")){
+        AlphaMovie.Index idx=new AlphaMovie.Index(f);
+        check(idx.duration==10000&&idx.at(0)==0&&idx.at(1699)==0&&idx.at(1700)==1&&
+            idx.at(4399)==1&&idx.at(4400)==2&&idx.at(8650)==4&&idx.at(20000)==4,"MOV frame timing");
+        check(Arrays.equals(png,idx.frame(f,4))&&Arrays.equals(png,idx.frame(f,0)),"MOV random seek");
+        f.seek(idx.offsets[0]+24);f.writeShort(0x0802);
+        try{idx.frame(f,0);check(false,"refuse RGB sample");}catch(IOException expected){}
+        f.setLength(f.length()-1);
+        try{new AlphaMovie.Index(f);check(false,"reject truncated index");}catch(IOException expected){}
+      }
+      for(int[] bad:new int[][]{{},{0},{1,-1},{Integer.MAX_VALUE},{1200000,2000},new int[3601]}){
+        try{AlphaMovie.write(movie,bad,(i,out)->out.write(png));check(false,"reject bad duration");}
+        catch(IOException expected){}
+      }
+      int[] full=new int[LensShot.Track.MAX];Arrays.fill(full,333);
+      AlphaMovie.write(movie,full,(i,out)->out.write(png));
+      try(RandomAccessFile f=new RandomAccessFile(movie,"r")){
+        AlphaMovie.Index ix=new AlphaMovie.Index(f);
+        check(ix.duration==1198800&&ix.at(ix.duration-1)==3599&&Arrays.equals(png,ix.frame(f,3599)),
+            "maximum session in the preview player");
+      }
+    }finally{if(!movie.delete())movie.deleteOnExit();}
+  }
   static final WorkshopApps SAMPLE=new WorkshopApps("dev.fixture.field","dev.fixture.caption","test.nav","dev.fixture.talk","dev.fixture.translate","dev.fixture.record");
   static final String LEGACY="dev.fixture.ask";
   static int checks;
@@ -1065,6 +1100,7 @@ public final class PhoneTest {
   public static void main(String[] args)throws Exception{
     keyword();
     captionWire();
+    alphaTimeline();
     Taiwan.load(new FileInputStream(args[0]));
     check(Taiwan.ready(),"dictionary loaded");
     check(Taiwan.spoken("台湾的首都是哪里？").equals("台灣的首都是哪裡？"),"spoken traditional");

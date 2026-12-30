@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob:; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>隨行 · 透明綠字</title>
+<style>
+:root{color-scheme:dark;--base:#0c0f0e;--panel:#161b19;--stroke:#2b3531;--text:#f4f7f5;--dim:#a7b9b1;--mint:#87f7ab;--tint:#1b3829;font:16px/1.55 "Microsoft JhengHei UI","PingFang TC",system-ui,sans-serif}
+*{box-sizing:border-box}
+body,h1,p{margin:0}
+body{background:var(--base);color:var(--text)}
+main,header{width:min(1050px,92vw);margin-inline:auto}
+header,.brand,.private,.buttons,.stage,.head,.player,.modes,.file{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.head,.stage{justify-content:space-between}
+header{min-height:82px;border-bottom:1px solid var(--stroke)}
+.brand{font-size:21px;font-weight:760;letter-spacing:1px}
+.brand svg{width:43px;fill:var(--mint)}
+.brand small{color:var(--dim);font-weight:450;font-size:12px;letter-spacing:2px}
+.private{color:var(--dim);font-size:13px;gap:7px}
+.private svg{width:17px;stroke:var(--mint)}
+.head{margin:35px 0 25px}
+h1{font-size:clamp(28px,3.3vw,39px);letter-spacing:.02em;line-height:1.25;margin-bottom:8px}
+p,footer{color:var(--dim);font-size:14px}
+button,.btn{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:43px;background:#242d29;border:1px solid var(--stroke);color:var(--text);border-radius:11px;font:inherit;font-size:14px;font-weight:650;text-decoration:none;padding:8px 16px;cursor:pointer;white-space:nowrap;transition:background-color .16s}
+button svg,.btn svg,.private svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button:hover,.btn:hover{background:#313e38}
+.primary,.primary:hover{background:var(--mint);border-color:transparent;color:#082210}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+button:disabled{opacity:.5;cursor:progress}
+button[aria-pressed=true]{background:var(--tint);color:var(--mint);border-color:#436c54}
+[hidden]{display:none!important}
+.output{background:var(--panel);border:1px solid var(--stroke);border-radius:22px;overflow:hidden}
+.stage,.player{padding:14px 19px}
+.stage{min-height:75px}
+.file{min-width:0;gap:8px;flex:1 1 170px}
+#filename{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;font-size:14px}
+#format{font:12px/1.5 ui-monospace,monospace;color:var(--dim)}
+.modes{gap:6px}
+.modes button{font-size:13px;min-height:38px;padding:6px 11px}
+#matte{position:relative;display:grid;place-items:center;background:#202724;aspect-ratio:27/11;isolation:isolate;overflow:hidden}
+#matte.grid{background-color:#212724;background-image:conic-gradient(#303734 25%,transparent 0 50%,#303734 0 75%,transparent 0);background-size:40px 40px}
+#matte.dark{background:#0a1016}
+#matte.light{background:#c2bdb5}
+#matte.real{aspect-ratio:16/9;background:#050505}
+#matte img,#matte video{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;z-index:-1}
+#matte canvas{width:100%;height:auto;display:block}
+#matte.real canvas{width:79%}
+#clip{accent-color:var(--mint);flex:1 1 70px;min-width:60px;cursor:pointer;margin:0}
+time{font:13px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#play{padding:0;width:45px;border-radius:50%}
+#play svg{fill:currentColor;stroke:none}
+#status{min-height:26px;margin:16px 0;color:var(--dim);font-size:14px}
+#status[role=alert]{color:#ffc1ac}
+#loading{display:flex;align-items:center;gap:16px;padding-top:18px}
+progress{flex:1;min-width:25px;height:10px;accent-color:var(--mint)}
+.help{border-top:1px solid var(--stroke);padding:18px 0;display:grid;grid-template-columns:1fr 1fr;gap:16px 40px}
+.help strong{display:block;font-size:15px;margin-bottom:5px;color:#e2e9e4}
+footer{padding:5px 0 32px;font-size:12px}
+.setup{border-block:1px solid var(--stroke);margin:2px 0 12px;font-size:14px}
+.setup summary{font-weight:600;cursor:pointer;padding-block:15px;color:#e2e9e4}
+.setup ol{color:var(--dim);padding-left:24px;margin:0 0 14px;line-height:1.75}
+.setup li+li{margin-top:8px}
+.setup a{color:var(--mint);text-underline-offset:4px}
+.setup p{margin-bottom:16px}
+#offlineHint{margin:-9px 0 18px;color:#c4d5cc}
+.dragging .output{outline:3px dashed var(--mint);outline-offset:4px}
+@media(max-width:700px){header{min-height:61px}.brand small{display:none}.head{margin:23px 0 16px}.buttons{flex:1 1 100%;gap:7px}.buttons>*{flex:1 1 auto;min-height:45px;padding-inline:10px}.modes{gap:4px}.modes button{padding:5px 9px;min-height:42px}.stage,.player{padding:12px}.stage{gap:9px}.player{gap:8px}time{font-size:11px}.output{border-radius:15px}.help{grid-template-columns:1fr}.file{flex-wrap:nowrap}.private{font-size:12px}.brand svg{width:38px}.brand{gap:6px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 25 96 50" aria-hidden="true"><path fill-rule="evenodd" d="M5 38Q23 33 39 39Q48 42 57 39Q73 33 91 38L90 44 87 46 84 58Q81 67 72 67H65Q57 67 54 58L51 48Q48 45 45 48L42 58Q39 67 31 67H24Q15 67 12 58L9 46 6 44ZM15 43Q26 40 39 44L36 56Q35 61 30 61H24Q19 61 18 56ZM81 43Q70 40 57 44L60 56Q61 61 66 61H72Q77 61 78 56Z"/></svg>隨行 <small>RAYNEO iO</small></div>
+  <div class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>僅在本機處理</div>
+</header>
+<main>
+  <div class="head">
+    <div><h1>透明綠字</h1><p>開啟隨行的黑底或綠幕 MP4，匯出可直接疊在影片上的綠字與箭頭。</p></div>
+    <div class="buttons">
+      <button id="choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 18l3-7h16l-3 8a2 2 0 0 1-2 1H5a2 2 0 0 1-2-2Z"/></svg>開啟錄影</button>
+      <input hidden type="file" id="movie" accept=".mp4,.mov,video/mp4,video/quicktime">
+      <a id="offline" hidden class="btn primary" href="https://github.com/walkpod1007/suixing/blob/feat/live-captions-alpha/web/transparent.html" rel="noreferrer">取得離線版 ↗</a>
+      <a id="download" class="btn primary" download="隨行-透明綠字.mov" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></svg><span id="saveText">匯出透明 MOV</span></a>
+    </div>
+  </div>
+  <p id="offlineHint" hidden>此公開頁可試播、轉檔和預覽。匯出請先按「取得離線版」，在 GitHub 點右上方的下載圖示（Download raw file），用 Chrome 或 Edge 開啟下載的 HTML 後再選原檔。</p>
+  <section class="output" aria-label="透明鏡片重播">
+    <div class="stage">
+      <div class="file"><strong id="filename">鏡片示範</strong><span id="format">1080 × 440</span></div>
+      <div class="modes" role="group" aria-label="預覽背景">
+        <button data-mode="grid" aria-pressed="true">格紋</button>
+        <button data-mode="dark" aria-pressed="false">深色</button>
+        <button data-mode="light" aria-pressed="false">淺色</button>
+        <button id="bg" data-mode="real" aria-pressed="false">套入實景</button>
+        <input type="file" id="scene" accept="image/png,image/webp,image/jpeg,video/mp4,video/webm" hidden>
+      </div>
+    </div>
+    <div id="matte" class="grid">
+      <img id="image" alt="" hidden><video id="video" muted playsinline loop hidden></video>
+      <canvas width="1080" height="440" id="lens" aria-label="透明綠字鏡片，格紋是透明區域"></canvas>
+    </div>
+    <div class="player">
+      <button id="play" aria-label="播放" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M6 4L20 12 6 20Z"/></svg></button>
+      <time id="now">00:00.0</time>
+      <input id="clip" type="range" min="0" max="1" value="0" step="1" aria-label="時間軸">
+      <time id="end">00:00.0</time>
+    </div>
+  </section>
+  <div hidden id="loading"><progress id="percent" aria-label="轉檔進度" max="1" value="0"></progress><button id="cancel">取消</button></div>
+  <div id="status" role="status" aria-live="polite">正在載入示範…</div>
+  <div class="help">
+    <div><strong>怎麼取得錄影？</strong><p>Pixel 的隨行 beta.7 可從「我的影片」選「黑底綠字」再錄影。首頁錄的白字綠幕也能轉，細邊會受 MP4 壓縮影響。</p></div>
+    <div><strong>如何疊到實景？</strong><p>在支援 PNG 透明影片的剪輯軟體，把 MOV 放在主影片上層。格紋和你選的實景只用於預覽，匯出檔不會包含背景或聲音。</p></div>
+  </div>
+  <details class="setup" id="setup">
+    <summary>第一次用 RayNeo iO，如何安裝與開啟字幕？</summary>
+    <ol>
+      <li>在 Android 安裝 Spare，配對眼鏡。依照<a href="https://dev.life-os.work/pub/chatgpt-gallery/suixing-gg6vb1pgf6sap2op/#install" target="_blank" rel="noopener noreferrer">隨行安裝圖解</a>取得相符版本，設定同一支手機上的第三方 Agent。連線資料只貼到自己的 Spare。</li>
+      <li>依照<a href="https://github.com/walkpod1007/suixing/blob/feat/suixing-beta.7/docs/workshop.md" target="_blank" rel="noopener noreferrer">小程式安裝說明</a>，安裝「隨行字幕」並填入自己的工坊 ID。只有問答需要設定原生 Gemini，日英翻譯在手機離線完成。</li>
+      <li>先取得同意，在隨行選日文或英文並同意接收。在 Spare 開始同語言的本機字幕。手機保持解鎖，眼鏡單擊開啟「隨行字幕」，若有提示再雙擊。上方先出原文，定稿後持續更新下方繁中。結束時請在隨行與 Spare 都停止。</li>
+      <li>錄影重建手機送出的文字和箭頭。beta.7 的 MP4 可在這裡轉檔。beta.8 開發版直接錄透明綠字。公開版、測試版的按鈕與權限有差異，請先確認你的版本。</li>
+    </ol>
+    <p><a href="https://github.com/walkpod1007/suixing" target="_blank" rel="noopener noreferrer">查看專案與公開版本 ↗</a></p>
+  </details>
+  <footer>可拖入未剪輯的隨行原始 MP4 或透明 MOV，最長 20 分鐘、最大 240 MB。建議使用桌面版 Chrome 或 Edge。關閉此頁會清除本次預覽。</footer>
+</main>
+<script>
+// Local-only converter for the unedited, silent clips written by LensMovie.
+// No demux libraries, uploads, capture APIs or network access.
+(() => {
+  'use strict';
+  const W = 1080, H = 440, MAX = 3600, LIMIT = 1201000;
+  const $ = id => document.getElementById(id);
+  const demoBase64 = '';
+  // Life-OS gallery pages are sandboxed without download permission.
+  const previewOnly = location.hostname === 'dev.life-os.work';
+  if (previewOnly) {
+    $('offlineHint').hidden = $('offline').hidden = false;
+    document.querySelector('.head p').textContent = '用隨行的黑底或綠幕 MP4，預覽疊在實景上的透明綠字與箭頭。';
+  }
+  const ensure = (ok, message) => {
+    if (!ok) throw new Error(message || '請選擇隨行直接匯出的黑底／綠幕 MP4 或透明綠字 MOV。');
+  };
+  const canvas = () => Object.assign(document.createElement('canvas'), {width: W, height: H});
+  const png = surface => new Promise((resolve, reject) => {
+    surface.toBlob(blob => blob ? resolve(blob) : reject(new Error('無法編碼畫面，請試用較短的錄影。')), 'image/png');
+  });
+
+  // Read only non-fragmented recordings with one video track and monotonic
+  // presentation timestamps. Android MediaMuxer uses both co64 and stco.
+  function demux(buffer) {
+    const view = new DataView(buffer), bytes = new Uint8Array(buffer);
+    const u32 = i => view.getUint32(i);
+    const u64 = i => u32(i) * 4294967296 + u32(i + 4);
+    const tag = i => String.fromCharCode(...bytes.subarray(i, i + 4));
+    function boxes({p, end}, start = 0) {
+      const list = [];
+      for (let i = p + start; i < end;) {
+        ensure(i + 8 <= end && list.length < 256);
+        let length = u32(i), header = 8;
+        if (length === 1) {
+          ensure(i + 16 <= end);
+          length = u64(i + 8);
+          header = 16;
+        } else if (!length) length = end - i;
+        ensure(length >= header && length <= end - i);
+        list.push({type: tag(i + 4), p: i + header, end: i + length});
+        i += length;
+      }
+      return list;
+    }
+    function one(list, type) {
+      const found = list.filter(x => x.type === type);
+      ensure(found.length === 1);
+      return found[0];
+    }
+    function table(box, columns) {
+      ensure(box.p + 8 <= box.end);
+      const n = u32(box.p + 4);
+      ensure(n && n <= 36500 && box.p + 8 + n * columns * 4 <= box.end);
+      return Array.from({length: n}, (_, i) => box.p + 8 + i * 4 * columns);
+    }
+    const root = boxes({p: 0, end: bytes.length});
+    const data = one(root, 'mdat');
+    const track = one(boxes(one(root, 'moov')), 'trak');
+    const media = boxes(one(boxes(track), 'mdia'));
+    const head = one(media, 'mdhd');
+    ensure(head.end - head.p >= (bytes[head.p] ? 32 : 20));
+    const scale = u32(head.p + (bytes[head.p] ? 20 : 12));
+    ensure(scale && tag(one(media, 'hdlr').p + 8) === 'vide');
+    const stbl = boxes(one(boxes(one(media, 'minf')), 'stbl'));
+    ensure(!stbl.some(x => x.type === 'ctts'), '這支影片經過重新編碼，請改用未剪輯的隨行原檔。');
+    const desc = boxes(one(stbl, 'stsd'), 8);
+    ensure(desc.length === 1);
+    const entry = desc[0], alpha = entry.type === 'png ';
+    ensure(entry.p + 78 <= entry.end && (alpha || entry.type === 'avc1'));
+    const width = view.getUint16(entry.p + 24), height = view.getUint16(entry.p + 26);
+    ensure(width === (alpha ? W : 1088) && height === (alpha ? H : 448));
+    let config;
+    if (!alpha) {
+      const avcc = one(boxes(entry, 78), 'avcC');
+      ensure(avcc.end - avcc.p >= 7 && avcc.end - avcc.p < 65536);
+      const description = bytes.slice(avcc.p, avcc.end);
+      const codec = 'avc1.' + [...description.slice(1, 4)].map(n => n.toString(16).padStart(2, '0')).join('');
+      config = {codec, description, codedWidth: width, codedHeight: height, hardwareAcceleration: 'prefer-software'};
+    }
+    const sizes = one(stbl, 'stsz');
+    ensure(sizes.end - sizes.p >= 12);
+    const fixed = u32(sizes.p + 4), total = u32(sizes.p + 8);
+    ensure(total > 0 && total <= (alpha ? MAX : 36500) && (fixed || sizes.p + 12 + total * 4 <= sizes.end));
+    const times = [];
+    let ticks = 0;
+    const ms = () => Math.round(ticks * 1000 / scale);
+    for (const p of table(one(stbl, 'stts'), 2)) {
+      const count = u32(p), delta = u32(p + 4);
+      ensure(count && delta && count <= total - times.length);
+      for (let j = 0; j < count; ++j) {
+        const at = ms();
+        times.push(at);
+        ticks += delta;
+        ensure(ms() > at && ms() <= LIMIT, '請選擇 20 分鐘以內的隨行原始錄影。');
+      }
+    }
+    ensure(times.length === total);
+    const duration = ms();
+    const keys = stbl.some(x => x.type === 'stss')
+      ? new Set(table(one(stbl, 'stss'), 1).map(u32)) : null;
+    ensure(!keys || keys.has(1));
+    const wide = stbl.some(x => x.type === 'co64');
+    const offsets = table(one(stbl, wide ? 'co64' : 'stco'), wide ? 2 : 1);
+    const chunks = table(one(stbl, 'stsc'), 3);
+    chunks.forEach((p, j) => ensure(u32(p) <= offsets.length && (j ? u32(p) > u32(chunks[j - 1]) : u32(p) === 1)
+      && u32(p + 4) && u32(p + 8) === 1));
+    const frames = [];
+    let rule = 0, last = data.p;
+    offsets.forEach((p, i) => {
+      let offset = wide ? u64(p) : u32(p);
+      ensure(offset >= last);
+      if (rule + 1 < chunks.length && i + 1 === u32(chunks[rule + 1])) ++rule;
+      const count = u32(chunks[rule] + 4);
+      ensure(count <= total - frames.length);
+      for (let j = 0; j < count; ++j) {
+        const n = frames.length, length = fixed || u32(sizes.p + 12 + n * 4);
+        ensure(length > 0 && length < 2500000 && length <= data.end - offset);
+        if (alpha) ensure(length >= 33 && u32(offset) === 0x89504e47 && u32(offset + 4) === 0x0d0a1a0a
+          && tag(offset + 12) === 'IHDR' && u32(offset + 16) === W && u32(offset + 20) === H
+          && view.getUint16(offset + 24) === 0x0806);
+        frames.push({at: times[n], start: offset, end: offset + length, key: !keys || keys.has(n + 1)});
+        offset += length;
+      }
+      last = offset;
+    });
+    ensure(frames.length === total);
+    return {frames, alpha, config, duration, bytes};
+  }
+
+  // Exactly the same single-track QuickTime layout as Android AlphaMovie.
+  // Variable frame times keep the original holds without duplicating PNGs.
+  function quickTime({frames, duration}) {
+    const text = s => new TextEncoder().encode(s);
+    const ints = (values, size = 4) => {
+      const out = new Uint8Array(values.length * size);
+      const view = new DataView(out.buffer);
+      values.forEach((v, i) => size === 4 ? view.setUint32(i * 4, v) : view.setUint16(i * 2, v));
+      return out;
+    };
+    const i32 = (...n) => ints(n), i16 = (...n) => ints(n, 2);
+    const box = (tag, ...parts) => {
+      const data = new Blob(parts);
+      return new Blob([i32(data.size + 8), text(tag), data]);
+    };
+    const matrix = i32(65536, 0, 0, 0, 65536, 0, 0, 0, 0x40000000);
+    const header = box('ftyp', text('qt  '), i32(512), text('qt  '));
+    const data = box('mdat', ...frames.map(f => f.png));
+    let pos = header.size + 8;
+    const offsets = frames.map(f => {const p = pos; pos += f.png.size; return p;});
+    const holds = frames.flatMap((f, i) => [1, (frames[i + 1]?.at ?? duration) - f.at]);
+    const entry = box('png ', i32(0, 1, 0, 0, 0, 0), i16(W, H), i32(72 << 16, 72 << 16, 0),
+      i16(1), new Uint8Array([3]), text('PNG'), new Uint8Array(28), i16(32, 0xffff));
+    const stbl = box('stbl', box('stsd', i32(0, 1), entry),
+      box('stts', i32(0, frames.length), ints(holds)),
+      box('stsc', i32(0, 1, 1, 1, 1)),
+      box('stsz', i32(0, 0, frames.length), ints(frames.map(f => f.png.size))),
+      box('stco', i32(0, frames.length), ints(offsets)));
+    const minf = box('minf', box('vmhd', i32(1, 0, 0)),
+      box('dinf', box('dref', i32(0, 1), box('url ', i32(1)))), stbl);
+    const mdia = box('mdia', box('mdhd', i32(0, 0, 0, 1000, duration, 0)),
+      box('hdlr', i32(0), text('mhlrvide'), i32(0, 0, 0), new Uint8Array([5]), text('Video')), minf);
+    const trak = box('trak', box('tkhd', i32(7, 0, 0, 1, 0, duration, 0, 0, 0, 0), matrix, i32(W << 16, H << 16)), mdia);
+    const moov = box('moov', box('mvhd', i32(0, 0, 0, 1000, duration, 65536, 0x01000000, 0, 0),
+      matrix, i32(0, 0, 0, 0, 0, 0, 2)), trak);
+    return new Blob([header, data, moov], {type: 'video/quicktime'});
+  }
+
+  // Use Y directly to preserve small glyphs. Black mode encodes the green
+  // intensity as 16..145. In chroma mode neutral ink sits on a black outline
+  // against a Y=174 / V=25 matte. Reject the matte before removing the outline.
+  function extractor() {
+    const surface = canvas(), ctx = surface.getContext('2d', {willReadFrequently: true});
+    const pixels = ctx.createImageData(W, H), rgba = pixels.data;
+    const prior = new Uint8ClampedArray(W * H);
+    let kind, plane;
+    async function convert(frame, first) {
+      ensure(frame.displayWidth === 1088 && frame.displayHeight === 448);
+      let Y, V, rgb, step;
+      if (['I420', 'NV12'].includes(frame.format)) {
+        const size = frame.allocationSize();
+        if (plane?.length !== size) plane = new Uint8Array(size);
+        const layout = await frame.copyTo(plane);
+        Y = layout[0];
+        step = frame.format === 'I420' ? 1 : 2;
+        V = layout[step === 1 ? 2 : 1];
+        if (first) kind = plane[Y.offset] > 100 ? '綠幕' : '黑底';
+      } else {
+        ctx.drawImage(frame, -4, -4);
+        rgb = ctx.getImageData(0, 0, W, H).data;
+        if (first) kind = rgb[1] > 100 ? '綠幕' : '黑底';
+      }
+      const key = kind === '綠幕';
+      let changes = 0, major = 0, pos = 0;
+      for (let row = 0; row < H; ++row) {
+        const y0 = Y ? Y.offset + (row + 4) * Y.stride + 4 : 0;
+        const v0 = V ? V.offset + ((row + 4) >> 1) * V.stride + 2 * step + step - 1 : 0;
+        for (let col = 0; col < W; ++col, ++pos) {
+          let a;
+          const dest = pos * 4;
+          if (rgb) {
+            a = key ? Math.min(rgb[dest], rgb[dest + 2]) : rgb[dest + 1];
+            if (key && rgb[dest + 1] - a > 50) a = 0;
+          } else {
+            const y = plane[y0 + col];
+            if (!key) a = (y - 16) * 255 / 129;
+            else {
+              const v = plane[v0 + (col >> 1) * step];
+              a = v >= 104 ? (y - 16) * 255 / 219 : (y - 180) * 255 / 55;
+              // At the outside of the old black stroke 4:2:0 can mix one
+              // green pixel with three black ones. Only retain feathering
+              // connected to a white stroke. The encoder pads all four edges.
+              if (a > 0 && y < 205) {
+                let near = false;
+                for (let dy = -1; dy <= 1 && !near; ++dy) {
+                  const k = y0 + col + dy * Y.stride;
+                  near = plane[k - 1] >= 205 || plane[k] >= 205 || plane[k + 1] >= 205;
+                }
+                if (!near) a = 0;
+              }
+            }
+          }
+          a = a < 15 ? 0 : a >= 248 ? 255 : Math.round(a);
+          const difference = Math.abs(a - prior[pos]);
+          if (difference > 70) ++changes;
+          if (difference > 145) ++major;
+          rgba[dest + 1] = a ? 255 : 0;
+          rgba[dest + 3] = a;
+        }
+      }
+      // A constant 30 fps matte contains tiny codec fluctuations. Keep the
+      // first display time and compare to the last retained sample, not n-1.
+      if (!first && changes < (key ? 100 : 10) && major < 6) return null;
+      for (let i = 0; i < prior.length; ++i) prior[i] = rgba[i * 4 + 3];
+      ctx.putImageData(pixels, 0, 0);
+      return {kind, png: await png(surface)};
+    }
+    return convert;
+  }
+
+  const cancelled = new Error('已取消轉檔，原始影片保留在你的裝置上。');
+  async function convertMovie(input, job) {
+    const check = () => {if (job.cancel) throw cancelled;};
+    ensure(input.size > 0 && input.size <= 240 * 1024 * 1024, '請選擇 240 MB 以內的隨行原檔。');
+    const {frames, config, duration, bytes, alpha} = demux(await input.arrayBuffer());
+    check();
+    if (alpha) {
+      const result = frames.map(f => ({at: f.at, png: input.slice(f.start, f.end, 'image/png')}));
+      return {frames: result, duration, kind: '透明原檔'};
+    }
+    const unsupported = '此瀏覽器無法解碼 H.264，請用桌面版 Chrome 或 Edge 開啟此頁。';
+    ensure('VideoDecoder' in window && 'EncodedVideoChunk' in window, unsupported);
+    if (!(await VideoDecoder.isConfigSupported(config)).supported) delete config.hardwareAcceleration;
+    ensure((await VideoDecoder.isConfigSupported(config)).supported, unsupported);
+    const extract = extractor(), result = [];
+    let failure, kind, chain = Promise.resolve(), waiting = 0, count = 0, size = 0, closing = false;
+    const fail = e => {failure ??= e;};
+    const decoder = new VideoDecoder({
+      error: fail,
+      output(frame) {
+        ++waiting;
+        chain = chain.then(async () => {
+          try {
+            if (failure || job.cancel || closing) return;
+            ensure(count < frames.length && frame.timestamp === frames[count].at * 1000);
+            const out = await extract(frame, count === 0);
+            if (out) {
+              kind = out.kind;
+              size += out.png.size;
+              ensure(result.length < MAX && size <= 128 * 1024 * 1024, '這段影片變化太多，請改用較短的原檔。');
+              result.push({at: frames[count].at, png: out.png});
+            }
+            ++count;
+            if (count % 5 === 0 || count === frames.length) {
+              $('percent').value = count / frames.length;
+              status('正在轉換' + kind + '錄影　' + Math.floor(count * 100 / frames.length) + '%');
+            }
+          } finally {frame.close(); --waiting;}
+        }).catch(fail);
+      }
+    });
+    try {
+      decoder.configure(config);
+      for (const f of frames) {
+        while (!failure && (waiting >= 5 || decoder.decodeQueueSize >= 8)) {
+          check();
+          await new Promise(resolve => setTimeout(resolve, 6));
+        }
+        check();
+        if (failure) throw failure;
+        decoder.decode(new EncodedVideoChunk({type: f.key ? 'key' : 'delta',
+          timestamp: f.at * 1000, data: bytes.subarray(f.start, f.end)}));
+      }
+      await decoder.flush();
+      await chain;
+      check();
+      if (failure) throw failure;
+      ensure(count === frames.length && result.length, '解碼未完成，請檢查原檔能否正常播放。');
+      return {duration, frames: result, kind};
+    } finally {
+      if (decoder.state !== 'closed') decoder.close();
+      closing = true;
+      await chain;
+    }
+  }
+
+  async function sample() {
+    if (demoBase64) {
+      const data = Uint8Array.from(atob(demoBase64), c => c.charCodeAt(0));
+      return convertMovie(new Blob([data]), {});
+    }
+    const surface = canvas(), ctx = surface.getContext('2d'), frames = [];
+    const scenes = [
+      [0, 'すみません、東京駅はどこですか？', '請問東京車站在哪裡？', '日文 → 繁中'],
+      [3200, 'When does the next train leave?', '下一班火車什麼時候開？', '英文 → 繁中'],
+      [6400, '↱　120 公尺', '在下一個路口右轉', '步行導航']
+    ];
+    for (const [at, line, translation, hint] of scenes) {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#00ff00';
+      ctx.font = '36px "Microsoft JhengHei",sans-serif';
+      ctx.fillText(line, 32, 75);
+      ctx.fillText(translation, 32, 221);
+      ctx.globalAlpha = 0.7;
+      ctx.font = '28px "Microsoft JhengHei",sans-serif';
+      ctx.fillText(hint, 32, 383);
+      ctx.globalAlpha = 1;
+      frames.push({at, png: await png(surface)});
+    }
+    return {duration: 9600, frames, kind: '示範'};
+  }
+
+  const ctx = $('lens').getContext('2d'), video = $('video'), image = $('image');
+  const format = n => Math.floor(n / 60000).toString().padStart(2, '0') + ':' +
+    (Math.floor(n / 1000) % 60).toString().padStart(2, '0') + '.' + Math.floor(n / 100) % 10;
+  let clip, job, outputURL, bgURL, playing = false, request = 0, shown = -1, current = 0, origin = 0;
+  function status(message, alert = false) {
+    $('status').setAttribute('role', alert ? 'alert' : 'status');
+    $('status').textContent = message;
+  }
+  async function paint(pos) {
+    if (!clip) return;
+    current = Math.min(clip.duration, Math.max(0, Math.round(pos)));
+    $('clip').value = current;
+    $('now').textContent = format(current);
+    let lo = 0, hi = clip.frames.length;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (clip.frames[mid].at <= current) lo = mid;
+      else hi = mid;
+    }
+    if (shown === lo) return;
+    const sequence = ++request;
+    shown = lo;
+    const bitmap = await createImageBitmap(clip.frames[lo].png);
+    if (sequence === request) {
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(bitmap, 0, 0);
+    }
+    bitmap.close();
+  }
+  function report(error) {
+    pause();
+    status(error === cancelled ? error.message :
+      error instanceof DOMException || error instanceof RangeError ? '無法讀取這段影片，請確認檔案完整，並使用隨行原檔。' :
+      error.message, error !== cancelled);
+  }
+  function previewVideo() {
+    if (!video.hidden && video.readyState && Number.isFinite(video.duration) && video.duration > 0) {
+      video.currentTime = (current / 1000) % video.duration;
+      if (playing) video.play().catch(() => {});
+    }
+  }
+  let tick;
+  function pause() {
+    playing = false;
+    video.pause();
+    cancelAnimationFrame(tick);
+    $('play').setAttribute('aria-label', '播放');
+    $('symbol').setAttribute('d', 'M6 4L20 12 6 20Z');
+  }
+  function animate(time) {
+    if (!playing) return;
+    paint(time - origin).catch(report);
+    if (current >= clip.duration) pause();
+    else tick = requestAnimationFrame(animate);
+  }
+  $('play').onclick = () => {
+    if (!clip || playing) {pause(); return;}
+    if (current >= clip.duration) current = 0;
+    origin = performance.now() - current;
+    playing = true;
+    $('play').setAttribute('aria-label', '暫停');
+    $('symbol').setAttribute('d', 'M6 4H10V20H6ZM14 4H18V20H14Z');
+    previewVideo();
+    tick = requestAnimationFrame(animate);
+  };
+  $('clip').oninput = () => {
+    const pos = Number($('clip').value);
+    origin = performance.now() - pos;
+    paint(pos).catch(report);
+    previewVideo();
+  };
+  function selectMode(mode) {
+    $('matte').className = mode;
+    for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    video.pause();
+    video.hidden = mode !== 'real' || !video.hasAttribute('src');
+    image.hidden = mode !== 'real' || !image.hasAttribute('src');
+    if (mode === 'real') previewVideo();
+  }
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.onclick = () => {
+      const mode = button.dataset.mode;
+      if (mode !== 'real' || (bgURL && $('matte').className !== 'real')) selectMode(mode);
+      else $('scene').click();
+    };
+  }
+  function releaseScene() {
+    video.pause();
+    image.removeAttribute('src');
+    video.removeAttribute('src');
+    video.load();
+    if (bgURL) URL.revokeObjectURL(bgURL);
+    bgURL = null;
+  }
+  $('scene').onchange = () => {
+    const file = $('scene').files[0];
+    $('scene').value = '';
+    if (!file) return;
+    releaseScene();
+    if (!/^(image\/(jpeg|png|webp)|video\/(webm|mp4))$/.test(file.type)) {
+      selectMode('grid');
+      status('實景預覽可使用 JPG、PNG、WebP、MP4 或 WebM。', true);
+      return;
+    }
+    const element = file.type.startsWith('video/') ? video : image;
+    bgURL = URL.createObjectURL(file);
+    element.onerror = () => {
+      if (!element.hasAttribute('src')) return;
+      releaseScene(); selectMode('grid');
+      status('無法預覽這個背景。請選擇其他圖片或影片。', true);
+    };
+    element.src = bgURL;
+    selectMode('real');
+    status('實景僅供預覽。再按一次「套入實景」可更換背景，匯出仍為透明綠字。');
+  };
+  video.onloadeddata = previewVideo;
+
+  async function open(file) {
+    if (job) return;
+    pause();
+    job = {};
+    $('choose').disabled = $('play').disabled = $('clip').disabled = true;
+    $('loading').hidden = !file;
+    $('percent').value = 0;
+    $('download').hidden = true;
+    if (file) status('正在檢查錄影…');
+    try {
+      const next = file ? await convertMovie(file, job) : await sample();
+      // Check the first PNG before replacing the player's previous clip.
+      const test = await createImageBitmap(next.frames[0].png);
+      test.close();
+      if (job.cancel) throw cancelled;
+      const mov = quickTime(next);
+      if (outputURL) URL.revokeObjectURL(outputURL);
+      outputURL = URL.createObjectURL(mov);
+      $('download').href = outputURL;
+      $('download').download = (file?.name.replace(/\.[^.]+$/, '').slice(0, 90) || '隨行示範') + '-透明綠字.mov';
+      $('saveText').textContent = file ? '匯出透明 MOV' : '下載透明示範';
+      clip = next;
+      shown = -1;
+      $('filename').textContent = file?.name || '鏡片示範';
+      $('format').textContent = '1080 × 440　RGBA';
+      $('clip').max = clip.duration;
+      $('end').textContent = format(clip.duration);
+      await paint(0);
+      previewVideo();
+      const size = mov.size < 1024 * 1024 ? Math.ceil(mov.size / 1024) + ' KB' : (mov.size / 1048576).toFixed(1) + ' MB';
+      status((file ? clip.kind + '轉換完成' : '示範已就緒') + '　·　' + clip.frames.length + ' 個畫面　·　' + size +
+        (previewOnly ? '　·　格紋表示透明，請用離線版匯出。' : '　·　匯出只保留綠字與圖形，格紋處完全透明。'));
+    } catch (e) {report(e);}
+    finally {
+      job = null;
+      $('loading').hidden = true;
+      $('choose').disabled = false;
+      $('play').disabled = $('clip').disabled = !clip;
+      $('download').hidden = !clip || previewOnly;
+    }
+  }
+  $('cancel').onclick = () => {if (job) job.cancel = true;};
+  $('choose').onclick = () => $('movie').click();
+  $('movie').onchange = () => {
+    const file = $('movie').files[0];
+    $('movie').value = '';
+    if (file) open(file);
+  };
+  window.addEventListener('dragover', e => {e.preventDefault(); document.body.classList.add('dragging');});
+  window.addEventListener('dragleave', e => {if (!e.relatedTarget) document.body.classList.remove('dragging');});
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    document.body.classList.remove('dragging');
+    if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]);
+  });
+  if (location.hash === '#setup') $('setup').open = true;
+  open(null);
+})();
+</script>
+</body>
+</html>

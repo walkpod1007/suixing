@@ -40,10 +40,42 @@ def verify(path, green=True, expected_count=None):
     print(f"PASS {path.name} / {count} frames")
 
 
+def verify_alpha(path, expected_ms=None, expected_count=None):
+    """Require real straight alpha, not RGB black or baked checker squares."""
+    pts = []
+    with av.open(str(path)) as clip:
+        require(len(clip.streams) == len(clip.streams.video) == 1, "only a silent video track")
+        stream = clip.streams.video[0]
+        require(stream.codec_context.name == "png", "lossless MOV samples")
+        require(stream.codec_context.pix_fmt == "rgba", "RGBA pixel format")
+        end = 0
+        for frame in clip.decode(stream):
+            require((frame.width, frame.height) == (1080, 440), "2x lens resolution")
+            require(frame.pts == end and frame.duration > 0, "non-overlapping holds")
+            pts.append(round(frame.pts * frame.time_base * 1000))
+            end = frame.pts + frame.duration
+            rgba = frame.to_ndarray(format="rgba")
+            alpha = rgba[:, :, 3]
+            require((alpha == 0).mean() > 0.6, "missing transparent background")
+            require(np.count_nonzero((alpha > 0) & (alpha < 255)) > 10, "missing soft edges")
+            require(alpha.max() > 100, "no visible HUD")
+            require(np.all(rgba[alpha > 0, :3] == [0, 255, 0]), "dark or non-green fringe")
+        require(len(pts) >= 3 and end == stream.duration, "missing final hold")
+        if expected_count is not None:
+            require(len(pts) == expected_count, "unexpected number of displayed captions")
+        if expected_ms is not None:
+            require(pts == expected_ms and clip.duration == 10_000_000, "demo timing")
+    print(f"PASS {path.name} / {len(pts)} RGBA states")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
-    original = root / "home-green.mp4"
-    require(original.read_bytes() == (root / "album-green.mp4").read_bytes(), "gallery mismatch")
-    verify(original)
+    if (root / "subtitle-replay.mov").exists():
+        verify_alpha(root / "subtitle-replay.mov", expected_count=7)
+        if not (root / "home-alpha.mov").exists():
+            sys.exit(0)
+    original = root / "home-alpha.mov"
+    require(original.read_bytes() == (root / "album-alpha.mov").read_bytes(), "gallery mismatch")
+    verify_alpha(original)
     verify(root / "green-demo.mp4", expected_count=300)
     verify(root / "black-demo.mp4", green=False)

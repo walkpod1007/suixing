@@ -27,7 +27,8 @@ function Confirm-SpokenTranslation([int]$Index,[int]$Order){
 }
 $null=Read-FieldEndpoint 'movie_reset'
 Start-ToolUI '4'
-Press-ToolButton '鏡片錄影    ·    預覽與匯出 MP4' 1
+Press-ToolButton '鏡片錄影    ·    MOV 與 MP4' 1
+Press-ToolButton '黑底綠字'
 Press-ToolButton '開始鏡片錄影'
 Press-ToolButton '開始錄影'
 Start-Sleep -Milliseconds 480

@@ -2,9 +2,8 @@
 # synthetic finalized lines. Never run against a personal package or device.
 if(!$Screens -or $Serial -notmatch '^emulator-[0-9]+$' -or $package -cne 'com.dog3c.fielddemo'){throw 'AVD only'}
 $null=Read-FieldEndpoint 'movie_reset'
-Start-ToolUI '4'
-Press-ToolButton '鏡片錄影    ·    預覽與匯出 MP4' 1
-Press-ToolButton '開始鏡片錄影'
+Start-ToolUI '3'
+Press-ToolButton '開始透明錄影'
 Press-ToolButton '開始錄影'
 Start-Sleep -Milliseconds 450
 Assert-FieldTest ((Read-FieldEndpoint 'movie_status') -match 'record_0\b') 'no content at the start of a subtitle recording'
@@ -18,7 +17,7 @@ foreach($langCode in @('ja','en')){
   $armName=if($langCode -eq 'ja'){'日文'}else{'英文'}
   $lines=if($langCode -eq 'ja'){$jaLines}else{$enLines}
   Press-ToolButton $armName
-  Press-ToolButton '接收即時字幕'
+  Press-ToolButton '連續字幕　·　眼鏡收音'
   Press-ToolButton '同意接收'
   $confirm=Get-TestSubtitleStatus 26441
   Assert-FieldTest ($confirm.allow -ceq '26441' -and $confirm.lang -ceq $langCode) "subtitle start is visible for $langCode"
@@ -47,9 +46,10 @@ $ignoredAfter=Send-TestCaption 'line' 'Hello'
 Assert-FieldTest ($ignoredAfter.info.EndsWith('z') -and (Read-FieldEndpoint 'movie_status') -match 'record_7\b') 'seven bilingual frames, no control packets or late captions'
 $segments|ConvertTo-Json -Depth 5|Set-Content -LiteralPath "$Screens\subtitle-frames.json" -Encoding utf8NoBOM
 Start-ToolUI '4'
-Press-ToolButton '鏡片錄影    ·    預覽與匯出 MP4' 1
+Press-ToolButton '鏡片錄影    ·    MOV 與 MP4' 1
 Press-ToolButton '停止並儲存影片'
 Wait-FieldMovie 1
-Get-FieldMovie 'subtitle-replay'
+Get-FieldMovie 'subtitle-replay' 'mov'
+Assert-FieldTest ((Read-FieldEndpoint 'movie_receipt') -match 'value=same') 'caption recording saved to the system gallery'
 $null=Read-FieldEndpoint 'movie_reset'
 Start-ToolUI '3'

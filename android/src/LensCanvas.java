@@ -8,6 +8,8 @@ final class LensCanvas extends View {
   LensShot frame;
   private boolean home;
   private boolean chroma;
+  private boolean alpha;
+  void transparent(boolean enabled){if(alpha!=enabled){alpha=enabled;invalidate();}}
   void greenScreen(boolean enabled){if(chroma!=enabled){chroma=enabled;invalidate();}}
   private android.graphics.drawable.Drawable glasses;
   void standby(){
@@ -21,6 +23,10 @@ final class LensCanvas extends View {
     int w=MeasureSpec.getSize(width);setMeasuredDimension(w,Math.round(w*220f/540f));
   }
   @Override protected void onDraw(Canvas c){
+    if(!home&&alpha){
+      AlphaPreview.checker(c,paint,getWidth(),getHeight());
+      drawLayer(c,paint,frame,getWidth(),getHeight(),false);return;
+    }
     if(!home){drawShot(c,paint,frame,getWidth(),getHeight(),chroma);return;}
     c.drawColor(Color.BLACK);
     int save=c.save();float scale=getWidth()/540f;c.scale(scale,scale);
@@ -45,7 +51,9 @@ final class LensCanvas extends View {
       p.setColor(Color.BLACK);p.setStyle(Paint.Style.STROKE);p.setStrokeJoin(Paint.Join.ROUND);
       p.setStrokeWidth(size>=16?2.1f:1.7f);c.drawText(s,x,baseline,p);p.setStyle(Paint.Style.FILL);
     }
-    p.setColor(key?Color.WHITE:Color.rgb(0,shade,0));c.drawText(s,x,baseline,p);
+    // Vary opacity, not RGB. Black and transparent targets now have the
+    // same apparent brightness without baking a dark matte into soft edges.
+    p.setColor(key?Color.WHITE:Color.argb(shade,0,255,0));c.drawText(s,x,baseline,p);
   }
   /** Keep the broad arrow shapes independent of Android's emoji and font fallbacks. */
   private static void arrow(Canvas c,Paint p,int dir,boolean key){
@@ -74,7 +82,11 @@ final class LensCanvas extends View {
     drawShot(c,p,s,width,height,false);
   }
   static void drawShot(Canvas c,Paint p,LensShot s,int width,int height,boolean key){
-    c.drawColor(key?Color.GREEN:Color.BLACK);int mark=c.save();
+    c.drawColor(key?Color.GREEN:Color.BLACK);
+    drawLayer(c,p,s,width,height,key);
+  }
+  static void drawLayer(Canvas c,Paint p,LensShot s,int width,int height,boolean key){
+    int mark=c.save();
     p.setTextAlign(Paint.Align.LEFT);
     float scale=Math.min(width/540f,height/220f);
     c.translate((width-540f*scale)/2,(height-220f*scale)/2);c.scale(scale,scale);
@@ -98,9 +110,9 @@ final class LensCanvas extends View {
       write(c,p,s.pageHint(),14,182,14,187,185,key);
       String counter=pos+"/"+count;
       int leftEnd=451-counter.length()*8;
-      p.setStyle(Paint.Style.FILL);p.setColor(key?Color.BLACK:Color.rgb(0,67,0));
+      p.setStyle(Paint.Style.FILL);p.setColor(key?Color.BLACK:Color.argb(67,0,255,0));
       c.drawRect(leftEnd,180,leftEnd+60,184,p);
-      p.setColor(key?Color.WHITE:Color.rgb(0,177,0));c.drawRect(leftEnd,181,leftEnd+Math.max(2f,60f*Math.min(1f,(float)pos/count)),183,p);
+      p.setColor(key?Color.WHITE:Color.argb(149,0,255,0));c.drawRect(leftEnd,181,leftEnd+Math.max(2f,60f*Math.min(1f,(float)pos/count)),183,p);
       for(int i=0;i<counter.length();i++)write(c,p,counter.substring(i,i+1),527-8*(counter.length()-i),182,13,170,8,key);
     }
     c.restoreToCount(mark);

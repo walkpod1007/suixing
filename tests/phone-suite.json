@@ -3,6 +3,7 @@
   "sha256": "3EA61B2A06E31EDF1C91134FE9106B0EBB16628BE169F3DB75BC7A2B06B45796",
   "sources": [
     "android/src/AgentServer.java",
+    "android/src/AlphaMovie.java",
     "android/src/AudioPipe.java",
     "android/src/CaptionWire.java",
     "android/src/Command.java",

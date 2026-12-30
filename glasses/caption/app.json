@@ -1,11 +1,11 @@
 {
  "id": "dev.fixture.caption",
  "name": "隨行字幕",
- "version_name": "0.3.1",
- "version": 3,
+ "version_name": "0.4.0",
+ "version": 4,
  "min_api": 4,
  "data_version": 1,
- "description": "接收 Spare 即時字幕。確認手機已同意後，逐句顯示原文與繁中譯文。單擊停止串接，原生字幕需另行關閉。",
+ "description": "開啟後確認手機同意，自動接收 Spare 原文字幕。上方顯示日文或英文，下方持續更新繁中譯文。單擊停止接收，Spare 收音請另行關閉。",
  "permissions": [
   "captions",
   "screen",
@@ -49,7 +49,8 @@
    "fields": {
     "allow": "allow",
     "lang": "lang",
-    "pack": "pack"
+    "pack": "pack",
+    "lanes": "lanes"
    }
   }
  ],
@@ -77,7 +78,7 @@
    "size": 18,
    "align": "left",
    "bold": false,
-   "gray": 252,
+   "gray": 190,
    "text": ""
   },
   {

@@ -16,6 +16,21 @@ var heard = 0;
 var retry = 0;
 var beat = 0;
 var away = 0;
+var source0 = "";
+var source1 = "";
+var lastTranslation = "";
+// A partial is already limited by Spare to 63 UTF-8 bytes. Split long
+// English at a space, never through a multibyte glyph.
+fn showSource(s) {
+  var cut = 39;
+  if (len(s) > 40) {
+    while (cut >= 24 && sub(s,cut,1) != " ") { cut -= 1; }
+    if (cut >= 24) {
+      text(line0,sub(s,0,cut)); text(line1,sub(s,cut+1,63)); return;
+    }
+  }
+  text(line0,s); text(line1,"");
+}
 
 fn lit() {
   if (away) { return; }
@@ -53,6 +68,7 @@ fn pauseScreen(a, b) {
 }
 
 fn stopSession() {
+  if (running == 2 && heard) { text(line0,source0); text(line1,source1); }
   if ((running == 1 || running == 2) && connected()) {
     if (running == 2 && seqno) { request(cancelmic, "end"); }
     if (voiceKey > 0) { request(closepad, str(voiceKey)); }
@@ -68,6 +84,7 @@ fn beginTranslate() {
     return;
   }
   running = 1;
+  source0 = ""; source1 = ""; lastTranslation = "";
   savedCount = 0;
   heard = 0;
   retry = 0;
@@ -82,7 +99,7 @@ fn beginTranslate() {
   text(line0, langLabel());
   text(line1, "正在啟動即時雙語字幕…");
   text(line2, "請直接讓對方說話");
-  text(line3, "離線翻譯，原音不上傳雲端");
+  text(line3, "手機離線翻譯，聽寫由 Spare 處理");
   text(line4, "● 準備收音　·　單擊暫停　·　表冠切語言");
   show(track, 1); show(meter, 1); size(meter, 16, 2);
   seqno = request(startpad, str(ticket));
@@ -162,13 +179,14 @@ on timer(id) {
     if (seqno && now() - started > 8000) {
       seqno = 0; retry += 1;
       if (retry >= 3) { pauseScreen("手機隨行未回應", "請確認手機已解鎖並啟動連線"); return; }
-      beginTranslate();
+      started = now(); seqno = request(startpad, str(ticket));
+      if (!seqno) { pauseScreen("啟動未完成", "單擊表冠重試"); }
     }
     return;
   }
   if (seqno || now() < due) { return; }
   started = now();
-  due = now() + 350;
+  due = now() + 1050;
   ticket = 400000000 + (savedCount + 1) * 100000 + voiceKey;
   seqno = request(writepad, str(ticket));
   if (!seqno) {
@@ -182,9 +200,11 @@ on timer(id) {
 on data(seq) {
   if (!active) { return; }
   if (!seq) {
-    if (running == 2 && data("st") == "rec" && data("tx") != "") {
-      heard = 1;
-      text(line4, "● 正在聽取…　·　單擊暫停");
+    if (running == 2 && seqno && !away && data("st") == "rec" && data("tx") != "") {
+      heard = 1; showSource(data("tx")); lit();
+      if (lastTranslation != "") {
+        text(line2,lastTranslation); text(line4,"● 收音中　·　下方為前句譯文");
+      } else { text(line2,""); text(line3,""); text(line4, "● 正在聽取　·　單擊暫停"); }
     }
     return;
   }
@@ -192,14 +212,17 @@ on data(seq) {
   seqno = 0;
   var err = data("_err");
   if (data("tag") != str(ticket)) {
-    if (running == 2 && (err == "empty" || err == "busy" || err == "timeout") && !heard) {
-      due = now() + 350;
+    if (running == 2 && (err == "empty" || ((err == "busy" || err == "timeout") && !heard))) {
+      if (heard) {
+        heard = 0; text(line0,source0); text(line1,source1); text(line4,"本句未辨識　·　繼續收音");
+      }
+      due = max(due,now() + 350);
       return;
     }
     if (err == "perm") { pauseScreen("缺少麥克風權限", "請在 Spare 允許眼鏡收音"); return; }
     if (err == "noagent" || err == "auth") { pauseScreen("找不到隨行 Agent", "請確認 Spare 第三方 Agent 設定"); return; }
     retry += 1;
-    if (retry < 3 && running == 2) { due = now() + 450; return; }
+    if (retry < 3 && running == 2 && !heard) { due = max(due,now() + 450); return; }
     stopSession();
     pauseScreen("聽寫暫停", "單擊表冠繼續翻譯");
     return;
@@ -220,13 +243,16 @@ on data(seq) {
   heard = 0;
   retry = 0;
   valid = now() + 300000;
-  due = now() + 350;
+  due = max(due,now() + 120);
   if (n == 0) {
     gray(line0, 185); gray(line1, 255); gray(line2, 220); gray(line3, 185);
   } else {
-    gray(line0, 225); gray(line1, 255); gray(line2, 255); gray(line3, 255);
+    gray(line0, 190); gray(line1, 190); gray(line2, 255); gray(line3, 255);
   }
   gray(line4, 165);
+  source0 = data("r0"); source1 = data("r1"); lastTranslation = data("r2");
+  if (n == 0) { lastTranslation = ""; }
+  else if (lastTranslation == "") { lastTranslation = source1; }
   text(line0, data("r0"));
   text(line1, data("r1"));
   text(line2, data("r2"));
@@ -250,6 +276,7 @@ on sys(name) {
 
 on close() {
   stopSession();
+  source0 = ""; source1 = ""; lastTranslation = "";
   active = 0;
   timer(0, 0, 0);
   release();

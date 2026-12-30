@@ -32,7 +32,7 @@ Press-ToolButton '完成' 1
 $ordered=(Get-ToolTree).OuterXml
 Assert-FieldTest ($ordered.IndexOf('content-desc="即時翻譯"') -gt 0 -and $ordered.IndexOf('content-desc="即時翻譯"') -lt $ordered.IndexOf('content-desc="地圖導航"')) 'launcher reorders immediately'
 Press-PanelEntry '即時翻譯'
-Assert-FieldTest ((Get-ToolTree).OuterXml.Contains('接收即時字幕')) 'reordered translation slot opens translator'
+Assert-FieldTest ((Get-ToolTree).OuterXml.Contains('連續字幕　·　眼鏡收音')) 'reordered translation slot opens translator'
 Exit-PanelEntry
 Press-PanelEntry '持續錄音'
 $micIdle=(Get-ToolTree).OuterXml

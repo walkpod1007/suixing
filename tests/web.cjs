@@ -28,7 +28,7 @@ await page.goto(new URL('workshop.html',origin).href,{waitUntil:'load'});
 await page.screenshot({path:path.join(images,prefix+'-builder.png')});
 let net=0;const hit=r=>{net++;console.log('Unexpected request:',r.method(),r.resourceType(),new URL(r.url()).pathname)};page.on('request',hit);
 for(const badId of ['dev.fixture.field','dev.bad.field/extra','https://example.org/project','a b.c.d']){await page.fill('#identity',badId);await page.locator('#generate').click();assert.match(await page.locator('#result').textContent(),/請填入/)}
-for(const name of ['field','caption','turn']){
+for(const name of ['field','caption','turn','translate','record']){
 await page.selectOption('#choice',name);await page.fill('#identity','dev.fresh.'+name);
 if(prefix==='remote'){await page.locator('#generate').click();assert.equal(JSON.parse(await page.inputValue('#contents')).id,'dev.fresh.'+name);await page.selectOption('#file','main.ss');assert.equal(await page.inputValue('#contents'),fs.readFileSync(path.resolve(__dirname,'../glasses',name,'main.ss'),'utf8').replaceAll('\r',''));await page.locator('#select-code').click();assert(await page.locator('#contents').evaluate(e=>e.selectionEnd===e.value.length));console.log('verified',name);continue}const [download]=await Promise.all([page.waitForEvent('download',{timeout:7500}),page.locator('#generate').click()]);await download.saveAs(path.join(images,prefix+'-'+name+'.zip'));console.log('zip',download.suggestedFilename())}
 page.removeListener('request',hit);console.log('outgoing while building',net);assert.equal(net,0);

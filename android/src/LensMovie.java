@@ -14,6 +14,27 @@ final class LensMovie {
   static final int YUV=MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible;
   interface Meter{void update(int percent);}
   static final int FPS=30;
+  static void transparent(File file,List<LensShot> scene,long stop,Meter meter)throws IOException{
+    int n=scene.size();
+    if(n==0)throw new IOException("empty");
+    int[] holds=new int[n];
+    for(int i=0;i<n;i++){
+      long t=scene.get(i).ms;
+      holds[i]=(int)((i+1<n?scene.get(i+1).ms:Math.max(stop,t+40))-t);
+    }
+    Bitmap image=Bitmap.createBitmap(AlphaMovie.WIDTH,AlphaMovie.HEIGHT,Bitmap.Config.ARGB_8888);
+    try{
+      Canvas canvas=new Canvas(image);
+      Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+      AlphaMovie.write(file,holds,(i,out)->{
+        // Fully replace the previous frame, including the edges of glyphs.
+        image.eraseColor(Color.TRANSPARENT);
+        LensCanvas.drawLayer(canvas,pen,scene.get(i),image.getWidth(),image.getHeight(),false);
+        if(!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("PNG");
+        meter.update((i+1)*98/n);
+      });
+    }finally{image.recycle();}
+  }
   static void write(File file,List<LensShot> scene,long stop,boolean key,Meter meter)throws IOException{
     if(scene.isEmpty())throw new IOException("empty");
     MediaFormat format=MediaFormat.createVideoFormat(MIME,W,H);

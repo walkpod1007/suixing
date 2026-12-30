@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
       PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
       long code=Build.VERSION.SDK_INT>=28?info.getLongVersionCode():info.versionCode;
       return "v"+info.versionName+" ("+code+")";
-    }catch(Exception ignored){return "v1.1.0-beta.7 (44)";}
+    }catch(Exception ignored){return "v1.1.0-beta.8 (45)";}
   }
 
   // Optional ADB layout check for our own opt-in demo controls. No account names,
@@ -411,7 +411,7 @@ public final class MainActivity extends Activity {
     if(mode==3)wakeControls();
     if(mode==0){
       add(body,primary("眼鏡即時翻譯    ›",()->startActivity(new Intent(this,InterpretActivity.class))),0);
-      add(body,desc("日文、英文翻成繁中。對話時可直接說「字幕翻譯」或「開始自動翻譯」免按鍵顯示雙語字幕。"),8);
+      add(body,desc("要聽對方持續說話，開啟「連續字幕」並在 Spare 啟動眼鏡收音。對話中說「字幕翻譯」則使用逐段聽寫。"),8);
     }
     if(mode==1){
       TextView capture=primary("錄音與即時筆記    ›",()->startActivity(CaptureActivity.open(this,true,false)));
@@ -466,7 +466,7 @@ public final class MainActivity extends Activity {
     clear.setId(R.id.lens_clear);cell(controls,clear,0,46,4);
     add(card,controls,5);go=primary(SUBMIT[mode],this::submit);go.setId(R.id.lens_submit);add(body,go,12);
     String hint=mode==3?"戴上眼鏡，長按語音鍵後直接提問。也可以直接說「導航到台北車站」、「跳錄音」或「字幕翻譯」。":
-      mode==0?"單句翻譯會交給"+Assistant.provider(this)+"。聽對方連續說話，請說「字幕翻譯」或用上方「眼鏡即時翻譯」。":
+      mode==0?"單句翻譯會交給"+Assistant.provider(this)+"。要聽對方連續說話，請選「眼鏡即時翻譯」中的「連續字幕」。":
       mode==1?"單則筆記可說「記筆記，明天帶兩顆電池」。這裡只存文字。":
       walkMode()?"在眼鏡「隨行」對話中直接說「導航到台北車站」或「跳導航」，鏡片會直接切換至導航畫面並自動開始步行指引。":"可以直接說「導航到台北車站」。將在手機開啟 Google 地圖，鏡片專屬導航畫面請在下方設定 Google 路線金鑰。";
     if(mode==3&&nativeMode()){
@@ -532,7 +532,7 @@ public final class MainActivity extends Activity {
       +"\n"+(navKey&&navGps?"✓  對話跳導航：已就緒（說「導航到…」直切鏡片導航）":
         !navKey?"!  對話跳導航：請設定 Google Routes API 金鑰":"!  對話跳導航：請允許精確位置權限")
       +"\n"+(recOk?"✓  對話跳錄音：已就緒（說「跳錄音 / 開始錄音」直切錄音頁）":"!  對話跳錄音：請點下方按鈕啟用眼鏡聲控錄音")
-      +"\n✓  聽取字幕翻譯：已就緒（說「字幕翻譯」免按鍵雙語字幕）";
+      +"\n眼鏡收音　·　選「連續字幕」聽對方說話。說「字幕翻譯」可逐段聽寫。";
   }
   void toggleVoiceRecordQuick(){
     if(!resumed||!hasWindowFocus()||!LensAccess.unlocked(this)||CaptureService.active()!=null)return;
@@ -742,7 +742,7 @@ public final class MainActivity extends Activity {
     add(checkCard,voiceRecordToggle,8);
     wakeControls();
     add(body,button("語音停頓等待    ·    "+pauseSummary(),MINT,SEA,this::choosePauseSeconds),10);
-    add(body,button("鏡片錄影    ·    預覽與匯出 MP4",MINT,SEA,()->startActivity(new Intent(this,FilmActivity.class))),8);
+    add(body,button("鏡片錄影    ·    MOV 與 MP4",MINT,SEA,()->startActivity(new Intent(this,FilmActivity.class))),8);
     add(body,button("設定眼鏡小程式 ID",MINT,SEA,this::workshopSettings),8);
     add(body,button("進階設定",INK,PANEL,()->change(5)),8);
     add(body,button("加入「隨行對話」快速設定",MINT,SEA,()->TalkTile.request(this)),8);

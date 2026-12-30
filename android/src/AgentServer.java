@@ -473,7 +473,7 @@ final class AgentServer implements AutoCloseable {
             String key=path.substring(path.lastIndexOf('/')+1);
             phase=readerRoute="caption_check";
             String lang=handler.captionReady(key,handler.readerUnlocked());
-            json(out,200,new JSONObject().put("allow",lang.isEmpty()?"0":key).put("lang",lang).put("pack",CaptionWire.FORMAT).toString());return;
+            json(out,200,new JSONObject().put("allow",lang.isEmpty()?"0":key).put("lang",lang).put("pack",CaptionWire.FORMAT).put("lanes","2").toString());return;
           }
           if(path.matches("/v1/spare/app/seen/9[89][0-9]{3}")){
             if(!apps.main(h.get("x-spare-app")))throw new Bad(403);

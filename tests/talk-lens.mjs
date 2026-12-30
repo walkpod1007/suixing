@@ -455,6 +455,7 @@ for(const stop of ['spoken','button','unworn','close','silence','lock','error'])
   p.reply(frame('book',id,0,6,0,'即時筆記','逐段儲存','','','單擊結束'));
   p.advance(1200);assert.equal(p.last.kind,'writepad');assert.equal(+p.last.arg,400100000+id);
   p.reply({st:'rec',tx:'我'},0);assert(p.model.line4.text.includes('正在聽'));
+  assert.equal(p.model.line0.text,'即時筆記','note mode must not render translation partials');
   p.reply(frame('book',id,1,6,0,'即時筆記','已存一段','要記得帶雨傘','','單擊結束'));
   assert.equal(p.model.line2.text,'要記得帶雨傘');
   p.advance(1200);assert.equal(+p.last.arg,400200000+id);
@@ -558,6 +559,16 @@ if(field){
     sub.reply(frame('book',sk,1,6,2,'Where is the exit?','出口在哪裡？','','','● 請說　·　單擊結束'));
     assert.equal(sub.model.line0.text,'Where is the exit?');
     assert.equal(sub.model.line1.text,'出口在哪裡？');
+    sub.advance(1400);
+    sub.reply({st:'rec',tx:'Is this'},0);
+    assert.equal(sub.model.line0.text,'Is this');assert.equal(sub.model.line2.text,'出口在哪裡？');
+    assert.match(sub.model.line4.text,/前句/);
+    sub.reply(frame('book',sk,2,6,2,'Is this the right platform?','','是這個月台嗎？','','● 英文 → 繁中'));
+    sub.advance(1400);
+    sub.reply({st:'rec',tx:'Thank you'},0);
+    assert.equal(sub.model.line0.text,'Thank you');assert.equal(sub.model.line2.text,'是這個月台嗎？');
+    sub.api.ev_click();sub.reply({st:'rec',tx:'late'},0);
+    assert.notEqual(sub.model.line0.text,'late');
     sub.api.ev_close();
   }
   console.log('Field 1.1.0-beta.5 · <1s fast-commit, dialogue <-> nav <-> recording <-> 5-min bilingual subtitles verified.');
