@@ -58,9 +58,11 @@ document.getElementById('select-code').addEventListener('click',()=>{
   document.getElementById('selection').textContent='已全選 '+file.value+'。請按 Ctrl+C、⌘C 或手機的「複製」。';
 });
 const notes={
- field:'含 Gemini 全螢幕、續問、即時筆記與步行畫面。需 Agent、聽寫、螢幕和按鍵權限。',
- caption:'另搭配 Spare 即時字幕。需字幕、Agent、螢幕和按鍵權限。譯文定稿後才傳送。',
- turn:'獨立的步行畫面。需 Agent 與螢幕權限。已有「隨行」可先略過。'
+ field:'含 Gemini 全螢幕 24hr 續問、對話跳導航、跳錄音與雙語字幕。需 Agent、聽寫、螢幕和按鍵權限。',
+ translate:'點開即自動啟動日／英 → 繁中即時雙語字幕（5 分鐘靜音續聽、轉表冠切語言、單擊暫停）。需 Agent、聽寫、螢幕和按鍵權限。',
+ record:'點開即自動啟動 Pixel 持續錄音並顯示計時與逐字稿（單擊停止存檔、長按退出背景續錄）。需 Agent、螢幕和按鍵權限。',
+ turn:'獨立的步行轉彎箭頭畫面。需 Agent 與螢幕權限。',
+ caption:'另搭配 Spare 即時字幕。需字幕、Agent、螢幕和按鍵權限。譯文定稿後才傳送。'
 };
 const requested=new URLSearchParams(location.search).get('app');
 if(Object.hasOwn(notes,requested))choice.value=requested;

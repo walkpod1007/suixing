@@ -25,19 +25,21 @@ final class AgentServer implements AutoCloseable {
     return "{\"protocol\":1,\"name\":\"隨行 · Android\",\"model\":\""+model+"\",\"capabilities\":[\"streaming\",\"actions\",\"apps\",\"events\"]}";
   }
   static final class Reply {
-    final String text,icon,title;
+    final String text,icon,title,panel;
     final boolean end,listenNext;
     final CompletableFuture<Reply> preview;
     Reply(String text){this(text,"","",false);}
-    Reply(String text,String icon,String title,boolean end){this(text,icon,title,end,false,null);}
-    private Reply(String text,String icon,String title,boolean end,boolean follow,CompletableFuture<Reply> preview){
-      this.text=text;this.icon=icon;this.title=title;this.end=end;listenNext=follow;this.preview=preview;
+    Reply(String text,String icon,String title,boolean end){this(text,icon,title,end,false,null,"");}
+    private Reply(String text,String icon,String title,boolean end,boolean follow,CompletableFuture<Reply> preview,String panel){
+      this.text=text;this.icon=icon;this.title=title;this.end=end;listenNext=follow;this.preview=preview;this.panel=panel;
     }
-    static Reply prompt(String text){return new Reply(text,"nav","隨行導航",false,true,null);}
-    static Reply listen(String text){return new Reply(text,"","",false,true,null);}
+    static Reply prompt(String text){return new Reply(text,"nav","隨行導航",false,true,null,"");}
+    static Reply listen(String text){return new Reply(text,"","",false,true,null,"");}
     static Reply locating(CompletableFuture<Reply> preview){
-      return new Reply("Google Maps　·　步行\n正在定位，請在空曠處稍候。\n路線備妥後再說「開始步行」。","nav","隨行導航",true,false,preview);
+      return new Reply("Google Maps　·　步行\n正在定位，請在空曠處稍候。\n路線備妥後再說「開始步行」。","nav","隨行導航",true,false,preview,"");
     }
+    static Reply navPanel(String text){return new Reply(text,"nav","隨行導航",true,false,null,"n");}
+    static Reply recPanel(String text){return new Reply(text,"check","隨行錄音",true,false,null,"c");}
     static Reply failure(String text){return new Reply(text,"alert","隨行",true);}
   }
   interface Handler {
@@ -47,6 +49,9 @@ final class AgentServer implements AutoCloseable {
     String lensApp();
     default String legacyApp(){return "";}
     default boolean readerUnlocked(){return false;}
+    default int pauseSeconds(){return 6;}
+    default int listenSeconds(){return pauseSeconds()>=9?60:NativeSpeech.LISTEN_SECONDS;}
+    default boolean interpreting(){return false;}
     default String routeProgress(){return "";}
     default NativeSpeech.Result nativeSpeech(String text,String session,int order,String prior){
       return NativeSpeech.direct(text);
@@ -62,6 +67,7 @@ final class AgentServer implements AutoCloseable {
     default void lensWritten(String response){}
     default void movieText(String text,boolean question,boolean append){}
     default Talk.Pair lastGlassesReply(){return null;}
+    default long clockMillis(){return System.currentTimeMillis();}
     JSONObject navigation()throws JSONException;
     void state(String action);
     Reply turn(String utterance,ModelStream.Sink sink,boolean check) throws Exception;
@@ -109,7 +115,7 @@ final class AgentServer implements AutoCloseable {
     return true;
   }
   private void expireProjection(boolean unlocked){
-    if(projection!=null&&(!unlocked||!projection.available("0",System.currentTimeMillis())||
+    if(projection!=null&&(!unlocked||!projection.available("0",handler.clockMillis())||
         (!fetched&&System.nanoTime()-projection.born>=TimeUnit.MINUTES.toNanos(3)))){
       resetProjection();handler.state("projection_clear");
     }
@@ -144,7 +150,7 @@ final class AgentServer implements AutoCloseable {
     try{
       if(handler.panel("")!=null)return "busy";
       int n=nextProjection;
-      LensReader.Turn packet=new LensReader.Turn(Integer.toString(n),source);
+      LensReader.Turn packet=new LensReader.Turn(Integer.toString(n),source,false,handler.clockMillis());
       packet.complete(text,false);
       if(packet.view(0,true).getInt("end")>9998)return "length";
       if(!handler.readerUnlocked())return "locked";
@@ -164,8 +170,13 @@ final class AgentServer implements AutoCloseable {
     if(!token.matches("[A-Za-z0-9_-]{32,96}"))throw new IllegalArgumentException();
     this.handler=handler;this.credential=utf("Bearer "+token);
     server.setReuseAddress(true);
-    try{server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),PORT),6);}
-    catch(IOException e){server.close();throw e;}
+    for(int attempt=0;;attempt++){
+      try{server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),PORT),6);break;}
+      catch(BindException busy){
+        if(attempt>=6){server.close();throw busy;}
+        try{Thread.sleep(25);}catch(InterruptedException ie){Thread.currentThread().interrupt();server.close();throw busy;}
+      }catch(IOException e){server.close();throw e;}
+    }
   }
   void start(){
     heartbeat.scheduleWithFixedDelay(this::expireDraft,1,1,TimeUnit.SECONDS);
@@ -309,6 +320,7 @@ final class AgentServer implements AutoCloseable {
   private void answer(OutputStream out,Reply reply,boolean streamed,boolean check)throws Exception{
     if(check&&"alert".equals(reply.icon))write(out,"event: field.result\ndata: {\"icon\":\"alert\"}\n\n");
     if(!streamed||!reply.icon.isEmpty())flow(out,reply.text);
+    if(!check&&reply.listenNext)write(out,"event: spare.action\ndata: {\"type\":\"keep_listening\",\"seconds\":"+handler.listenSeconds()+"}\n\n");
     if(reply.end)write(out,"event: spare.action\ndata: {\"type\":\"end_conversation\"}\n\n");
     write(out,"data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
   }
@@ -483,12 +495,15 @@ final class AgentServer implements AutoCloseable {
             json(out,200,new JSONObject().put("allow",ready?key:"0").toString());return;
           }
           if(path.matches("/v1/spare/app/hud/[1-9][0-9]{0,8}")){
-            if(!apps.reader(h.get("x-spare-app")))throw new Bad(403);
+            String caller=h.get("x-spare-app");
+            if(!apps.hudAllowed(caller))throw new Bad(403);
             String arg=path.substring(path.lastIndexOf('/')+1);
-            phase=readerRoute="hud";handler.state("reader_page");
             boolean nav=Integer.parseInt(arg)%2==0;
+            if(nav&&!apps.reader(caller))throw new Bad(403);
+            phase=readerRoute="hud";handler.state("reader_page");
             String packet=handler.panel(nav?(Integer.parseInt(arg)%4==2?"progress":"n"):"c");
-            if(packet==null)packet=LiveFrame.closed(nav?"導航頁已結束":"請到 Pixel 查看紀錄","雙擊繼續提問");
+            if(packet==null)packet=LiveFrame.closed(nav?"導航頁已結束":"錄音已結束並存檔",
+              apps.reader(caller)?"雙擊繼續提問":"單擊開始新錄音");
             writeLens(out,flat(packet,arg,true));return;
           }
           boolean front=path.startsWith("/v1/spare/app/front/");
@@ -552,9 +567,32 @@ final class AgentServer implements AutoCloseable {
           String frame=handler.caption(close,value);
           writeLens(out,flat(frame,value,true));return;
         }
+        if(path.equals("/v1/spare/app/interpret")){
+          String caller=h.get("x-spare-app");
+          if(!apps.translator(caller)||!req.optString("app","").equals(caller))throw new Bad(403);
+          phase=readerRoute="interpret";
+          String tag=req.optString("arg","");
+          if(!tag.matches("[1-9][0-9]{0,5}")||req.has("text"))throw new Bad(400);
+          int packet=Integer.parseInt(tag),langCode=packet/100000,key=packet%100000;
+          if(langCode>2||key==0||key==99999)throw new Bad(400);
+          if(!handler.readerUnlocked()){handler.expirePad(false);writeLens(out,flat(lockedPage(),tag,true));return;}
+          String lang=langCode==1?"ja":langCode==2?"en":"auto";
+          writeLens(out,flat(handler.pad("interpret",key,0,lang),tag,true));return;
+        }
+        if(path.equals("/v1/spare/app/startrec")){
+          String caller=h.get("x-spare-app");
+          if(!apps.recorder(caller)||!req.optString("app","").equals(caller))throw new Bad(403);
+          phase=readerRoute="startrec";
+          String tag=req.optString("arg","");
+          if(!tag.matches("[1-9][0-9]{0,4}")||"99999".equals(tag)||req.has("text"))throw new Bad(400);
+          if(!handler.readerUnlocked()){writeLens(out,flat(lockedPage(),tag,true));return;}
+          writeLens(out,flat(handler.pad("startrec",Integer.parseInt(tag),0,""),tag,true));return;
+        }
         if(path.matches("/v1/spare/app/(pad|seal|endrec)")){
-          if(!apps.reader(h.get("x-spare-app"))||!req.optString("app","").equals(h.get("x-spare-app")))throw new Bad(403);
+          String caller=h.get("x-spare-app");
           phase=readerRoute=path.substring(path.lastIndexOf('/')+1);
+          boolean allowed="endrec".equals(phase)?apps.recorder(caller):apps.translator(caller);
+          if(!allowed||!req.optString("app","").equals(caller))throw new Bad(403);
           String tag=req.optString("arg","");
           writeLens(out,flat(padRequest(req,phase,tag),tag,true));return;
         }
@@ -606,23 +644,20 @@ final class AgentServer implements AutoCloseable {
           boolean followUp=echo&&((meta!=null&&meta.optInt("turn",1)>1)||req.getJSONArray("messages").length()>1);
           NativeSpeech.Result phrase=check?NativeSpeech.direct(text):nativeSpeech(text,req,h);
           if(!phrase.notice.isEmpty()){
-            if(phrase.listen){
-              if(echo){
-                flow(out,transcript(text));
-                handler.state(followUp?"caption_next":"caption");
-              }
-              write(out,"event: spare.action\ndata: {\"type\":\"keep_listening\",\"seconds\":"+NativeSpeech.LISTEN_SECONDS+"}\n\n");
-            }
+            // Spare keeps the glasses mic closed until this SSE reply finishes scrolling.
+            // Do not prepend a duplicate partial transcript before "接著說。"; the full
+            // merged utterance will be echoed once when committed.
             answer(out,phrase.listen?Reply.listen(phrase.notice):new Reply(phrase.notice,"","",true),false,false);
             handler.state(phrase.listen?"phrase_pending":"phrase_stop");return;
           }
           String utterance=phrase.text;
-          if(echo){
+          boolean interpreting=!check&&handler.interpreting();
+          if(echo&&!interpreting){
             flow(out,transcript(utterance));
             movieText(Taiwan.spoken(utterance),true,false);
             handler.state(followUp?"caption_next":"caption");
           }
-          long until=echo?System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Math.min(1800,650+utterance.length()*34L)):0;
+          long until=echo&&!interpreting?System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(Math.min(1800,650+utterance.length()*34L)):0;
           ScheduledFuture<?> ping=heartbeat.scheduleAtFixedRate(()->{
             try{write(out,": ping\n\n");}catch(IOException gone){try{s.close();}catch(IOException ignored){}}
           },6,6,TimeUnit.SECONDS);
@@ -631,7 +666,7 @@ final class AgentServer implements AutoCloseable {
             if(closed)throw new IOException();
             if(!emitted[0])waitForCaption(until);
             flow(out,part);
-            if(!check)movieText(part,false,emitted[0]);
+            if(!check&&!interpreting)movieText(part,false,emitted[0]);
             emitted[0]=true;
           },check);
             // The native assistant has no HUD poll. Keep its reply stream
@@ -649,7 +684,7 @@ final class AgentServer implements AutoCloseable {
           if(!closed){
             if(!emitted[0])waitForCaption(until);
             answer(out,reply,emitted[0],check);
-            if(!check&&(!emitted[0]||!reply.icon.isEmpty()))movieText(reply.text,false,false);
+            if(!check&&!interpreting&&(!emitted[0]||!reply.icon.isEmpty()))movieText(reply.text,false,false);
             if(!check&&readerSlots.availablePermits()==2)reading=null;
             handler.state(check?"checked":"answered");
           }
@@ -714,23 +749,19 @@ final class AgentServer implements AutoCloseable {
   private static final class Draft {
     final String key,app;
     final long translation;
+    final int pauseSeconds;
     final long born=System.nanoTime();
     long last=born;
     final ArrayList<String> parts=new ArrayList<>();
     String phrase="";
-    Draft(String id,long selection,String source){key=id;translation=selection;app=source;}
+    Draft(String id,long selection,String source,int pauseSec){key=id;translation=selection;app=source;pauseSeconds=pauseSec;}
     boolean stale(long now){
       return now-last>TimeUnit.SECONDS.toNanos(48)||now-born>TimeUnit.MINUTES.toNanos(4);
     }
     String append(String piece){
-      String separator="";
-      if(!phrase.isEmpty()){
-        int a=phrase.codePointBefore(phrase.length()),b=piece.codePointAt(0);
-        if(a<128&&b<128&&Character.isLetterOrDigit(b)&&!Character.isWhitespace(a))separator=" ";
-      }
-      return phrase+separator+piece;
+      return NativeSpeech.merge(phrase,piece,translation!=0);
     }
-    String preview()throws JSONException{return LensReader.partial(key,phrase,parts.size()).toString();}
+    String preview()throws JSONException{int wait=translation==0&&Command.fastAction(phrase)?1:pauseSeconds;return LensReader.partial(key,phrase,parts.size(),wait).toString();}
   }
   private Draft draft;
   private int lastJoinedTicket;
@@ -818,7 +849,7 @@ final class AgentServer implements AutoCloseable {
     if(number==0&&(draft==null||!draft.key.equals(key))){
       if(reading!=null&&reading.id.equals(key)&&!reading.expired())
         return draftError("這一句已送出，請重新提問。");
-      draft=new Draft(key,handler.preparedTranslation(),app);
+      draft=new Draft(key,handler.preparedTranslation(),app,handler.pauseSeconds());
     }
     if(draft==null||!draft.key.equals(key)||!draft.app.equals(app))return draftError("這一句已取消，請重新提問。");
     if(number<draft.parts.size()){
@@ -851,7 +882,7 @@ final class AgentServer implements AutoCloseable {
     }
     LensReader.Turn t=reading;
     String mode=t==null?"":t.panel(index.substring(0,index.indexOf('.')));
-    if(open||(!mode.isEmpty()&&index.endsWith(".0"))){
+    if(open||!mode.isEmpty()){
       String packet=handler.panel(mode);
       if(packet!=null){handler.state("reader_page");return packet;}
     }
@@ -875,12 +906,13 @@ final class AgentServer implements AutoCloseable {
     if("0".equals(parts[0]))draft=null;
     int requested=Integer.parseInt(parts[1]);
     handler.state("reader_page");
+    long now=handler.clockMillis();
     LensReader.Turn t=reading;
-    if(t!=null&&!t.available(parts[0],System.currentTimeMillis())){reading=null;t=null;}
+    if(t!=null&&!t.available(parts[0],now)){reading=null;t=null;}
     if(t==null&&parts[0].equals("0")){
       Talk.Pair prior=handler.lastGlassesReply();
-      if(prior!=null&&prior.glasses&&Talk.day(prior.at).equals(Talk.day(System.currentTimeMillis()))){
-        t=new LensReader.Turn("99999",prior.question);
+      if(prior!=null&&prior.glasses&&Talk.within24h(prior.at,now)){
+        t=new LensReader.Turn("99999",prior.question,false,prior.at);
         t.complete(prior.answer,false);reading=t;
       }
     }
@@ -907,7 +939,7 @@ final class AgentServer implements AutoCloseable {
     if(old!=null&&!old.expired()&&old.id.equals(id)&&old.prompt.equals(q))return old.view(0,dense).toString();
     if(!readerSlots.tryAcquire())return LensReader.notice("error","已有一句追問，請等它回答。").toString();
     resetProjection();
-    LensReader.Turn t=new LensReader.Turn(id,q,dense);
+    LensReader.Turn t=new LensReader.Turn(id,q,dense,handler.clockMillis());
     readerView="waiting";
     reading=t;handler.state("reader_ask");
     String first=t.view(0,dense).toString();

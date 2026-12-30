@@ -85,4 +85,34 @@ final class WalkFix {
     if(r<=PREVIEW_METERS&&planning)return "誤差約 "+r+" 公尺，正在核對起點";
     return "誤差約 "+r+" 公尺，請到開闊處";
   }
+  static NavStep turnStatus(String phase,int waitSeconds,int accuracy,boolean approximate,String hint){
+    if("LOCATING".equals(phase)){
+      int s=Math.max(0,waitSeconds);
+      if(accuracy>0){
+        String big=accuracy>999?"誤差過大":"約 "+accuracy+" 公尺";
+        String detail=accuracy>PREVIEW_METERS?"請到開闊處等候訊號":"正在核對起點";
+        return NavStep.status("定位誤差 · "+s+" 秒",big,detail);
+      }
+      String detail=hint!=null&&hint.contains("新的位置")?"正在等候新的位置":"正在等候手機定位";
+      return NavStep.status("手機定位 · "+s+" 秒","正在定位",detail);
+    }
+    if("PLANNING".equals(phase)){
+      String top=accuracy>0?"起點誤差約 "+accuracy+" m":"隨行導航";
+      return NavStep.status(top,"規劃路線","正在查詢步行路線");
+    }
+    if("READY".equals(phase)){
+      String top=approximate&&accuracy>0?"誤差約 "+accuracy+" 公尺":"路線已備妥";
+      return NavStep.status(top,approximate?"概略路線":"等待確認","請確認後開始步行");
+    }
+    if("GUIDING".equals(phase)){
+      if(hint!=null&&hint.contains("速度過快"))
+        return NavStep.status("暫停顯示方向","速度過快","請勿在駕駛時使用");
+      if(hint!=null&&hint.contains("偏離路線"))
+        return NavStep.status("暫停顯示方向","偏離路線","請先確認現場路況");
+      String top=accuracy>GUIDE_METERS?"誤差約 "+accuracy+" 公尺":"定位暫停";
+      String detail=accuracy>GUIDE_METERS?"定位改善後自動恢復":"請先確認現場路況";
+      return NavStep.status(top,"核對位置",detail);
+    }
+    return null;
+  }
 }

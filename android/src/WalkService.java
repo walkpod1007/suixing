@@ -3,13 +3,14 @@ package com.dog3c.field;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.location.*;
 import android.os.*;
 import java.util.concurrent.*;
 
-/** Foreground only, started by a visible confirmation screen. Never restart a trip on boot. */
+/** Foreground only, started by a visible confirmation screen or explicit unlocked voice route. Never restart a trip on boot. */
 public final class WalkService extends Service implements LocationListener {
-  static final String DEST="destination";
+  static final String DEST="destination",AUTO_GUIDE="auto-guide";
   private static final String STOP="com.dog3c.field.END_WALK",CHANNEL="field.walk";
   private static final int ID=90;
   enum Phase { IDLE, LOCATING, PLANNING, READY, GUIDING, ARRIVED, FAILED }
@@ -25,6 +26,7 @@ public final class WalkService extends Service implements LocationListener {
   private VoicePlan voice;
   private WalkFix fixes;
   private long started,lastUseful;
+  private boolean autoGuide;
   volatile int startAccuracy,waitSeconds;
   volatile String positionHint="";
   static volatile int measurements,discarded,errorMeters,sources;
@@ -39,8 +41,12 @@ public final class WalkService extends Service implements LocationListener {
   static Phase phase(){WalkService s=active;return s==null?Phase.IDLE:s.state;}
   static boolean precise(Context c){return c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
   static void begin(Context c,String dest,long id){
-    if(active!=null||dest.isEmpty()||dest.length()>180||!precise(c))throw new IllegalStateException();
-    c.startForegroundService(new Intent(c,WalkService.class).putExtra(DEST,dest).putExtra(VoicePlan.EXTRA,id));
+    begin(c,dest,id,false);
+  }
+  static void begin(Context c,String dest,long id,boolean auto){
+    if(dest.isEmpty()||dest.length()>180||!precise(c))throw new IllegalStateException();
+    if(active!=null&&!auto)throw new IllegalStateException();
+    c.startForegroundService(new Intent(c,WalkService.class).putExtra(DEST,dest).putExtra(VoicePlan.EXTRA,id).putExtra(AUTO_GUIDE,auto));
   }
   static void end(){
     WalkService s=active;
@@ -48,7 +54,9 @@ public final class WalkService extends Service implements LocationListener {
   }
   static boolean confirm(){
     WalkService s=active;
-    if(s==null||s.state!=Phase.READY||s.plan==null)return false;
+    if(s==null)return false;
+    if(s.state==Phase.GUIDING||s.state==Phase.LOCATING||s.state==Phase.PLANNING)return true;
+    if(s.state!=Phase.READY||s.plan==null)return false;
     main.post(()->{if(active==s&&s.state==Phase.READY)s.guide();});
     return true;
   }
@@ -70,26 +78,35 @@ public final class WalkService extends Service implements LocationListener {
   }
   @Override public int onStartCommand(Intent intent,int flags,int startId){
     if(intent==null||STOP.equals(intent.getAction())){finishWalk("已停止步行導航。","ended");return START_NOT_STICKY;}
-    if(active!=null)return START_NOT_STICKY;
     String name=intent.getStringExtra(DEST);
     long id=intent.getLongExtra(VoicePlan.EXTRA,0);
+    boolean auto=intent.getBooleanExtra(AUTO_GUIDE,false);
+    if(active!=null&&active!=this)return START_NOT_STICKY;
+    if(active==this){
+      if(!auto||id==0)return START_NOT_STICKY;
+      cleanup();
+    }
     if(id!=0){
       voice=VoicePlan.take(id,name);
       if(voice==null||!LensAccess.unlocked(this)){
         if(voice!=null)voice.failed("已取消定位。請解鎖再試。");
-        stopSelf();return START_NOT_STICKY;
+        if(active==null)stopSelf();return START_NOT_STICKY;
       }
     }
     if(name==null||name.isEmpty()||name.length()>180||!precise(this)||!Vault.routesPresent(this)){
       if(voice!=null)voice.failed("未啟動定位，請確認精確位置權限與路線設定。");
-      stopSelf();return START_NOT_STICKY;
+      if(active==null)stopSelf();return START_NOT_STICKY;
     }
-    lastMessage="";destination=name;active=this;started=SystemClock.elapsedRealtime();
+    autoGuide=auto||(voice!=null&&voice.autoGuide);
+    lastMessage="";destination=name;active=this;started=SystemClock.elapsedRealtime();reroutes=0;
     getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"步行定位",NotificationManager.IMPORTANCE_LOW));
-    try{startForeground(ID,foreground());}
-    catch(RuntimeException e){finishWalk("無法啟動定位，請在手機打開隨行後重試。","foreground");return START_NOT_STICKY;}
+    try{
+      if(Build.VERSION.SDK_INT>=29)startForeground(ID,foreground(),ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+      else startForeground(ID,foreground());
+    }catch(RuntimeException e){finishWalk("無法啟動定位，請在手機打開隨行後重試。","foreground");return START_NOT_STICKY;}
     gps=getSystemService(LocationManager.class);
     MapLens.finish();startFix();
+    if(voice!=null)voice.onLocatingStarted();
     return START_NOT_STICKY;
   }
   private void startFix(){
@@ -168,7 +185,13 @@ public final class WalkService extends Service implements LocationListener {
         WalkRoute route=job.plan(getApplicationContext(),from,target);
         main.post(()->{
           if(active!=this||state!=Phase.PLANNING||request!=job)return;
-          request=null;plan=route;state=Phase.READY;result="ready";status=positionHint+"。"+(approximate()?"請確認起點，定位穩定後才會顯示方向。":"請確認目的地和起步方向。");
+          request=null;plan=route;
+          if(autoGuide){
+            if(voice!=null){voice.started(route,startAccuracy);voice=null;}
+            guide();
+            return;
+          }
+          state=Phase.READY;result="ready";status=positionHint+"。"+(approximate()?"請確認起點，定位穩定後才會顯示方向。":"請確認目的地和起步方向。");
           if(voice!=null){voice.ready(route,startAccuracy);voice=null;}
           updateForeground();refresh();
           timer.postDelayed(()->{if(active==this&&state==Phase.READY)finishWalk("預覽已結束，沒有繼續定位。","preview_expired");},120000);
@@ -181,7 +204,9 @@ public final class WalkService extends Service implements LocationListener {
   private void guide(){
     timer.removeCallbacksAndMessages(null);state=Phase.GUIDING;result="guiding";
     lastUseful=SystemClock.elapsedRealtime();fixes=new WalkFix(lastUseful);
-    tracker=new WalkRoute.Tracker(plan);status=positionHint="正在確認起步位置。";MapLens.live(null,0);
+    tracker=new WalkRoute.Tracker(plan);
+    status=positionHint=approximate()?"定位誤差約 "+startAccuracy+" 公尺":"正在確認起步位置。";
+    MapLens.live(null,0);
     if(!listen()){finishWalk("無法取得位置，請檢查定位權限。","no_location");return;}
     updateForeground();refresh();timer.postDelayed(stale,2000);
   }

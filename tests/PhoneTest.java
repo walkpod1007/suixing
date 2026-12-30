@@ -10,7 +10,7 @@ import org.json.*;
 import static com.dog3c.field.Command.Kind.*;
 
 public final class PhoneTest {
-  static final WorkshopApps SAMPLE=new WorkshopApps("dev.fixture.field","dev.fixture.caption","test.nav","dev.fixture.talk");
+  static final WorkshopApps SAMPLE=new WorkshopApps("dev.fixture.field","dev.fixture.caption","test.nav","dev.fixture.talk","dev.fixture.translate","dev.fixture.record");
   static final String LEGACY="dev.fixture.ask";
   static int checks;
   static void check(boolean ok,String what){
@@ -124,6 +124,31 @@ public final class PhoneTest {
     p.routeProgress("已經過期");
     check(!p.view(0,true).toString().contains("已經過期"),"finished preview cannot be overwritten");
     check(p.view(0,true).optString("mode").equals("done")&&p.allowNext("322")&&!p.allowNext("322"),"same preview ticket gets one start prompt");
+    // 1.1.0-beta.5: Direct conversation -> Navigation Screen jump (direct=true default)
+    VoiceRoute directState=new VoiceRoute();
+    Command directNamed=directState.resolve("field","導航到台北車站",Command.parse("導航到台北車站","英文","walking"),"",true,false,true,200000,true);
+    check(directNamed.kind==WALK_PLAN&&"台北車站".equals(directNamed.value)&&"direct".equals(directNamed.option)&&!directState.pending(),"direct spoken route launches walking HUD immediately");
+    Command jumpNamed=directState.resolve("field","跳導航到高雄車站",Command.parse("跳導航到高雄車站","英文","walking"),"",true,false,true,200100,true);
+    check(jumpNamed.kind==WALK_PLAN&&"高雄車站".equals(jumpNamed.value)&&"direct".equals(jumpNamed.option),"jump-to-nav with place launches walking HUD immediately");
+    Command askDest=directState.resolve("field","跳導航",Command.parse("跳導航","英文","walking"),"",true,false,true,200200,true);
+    check(askDest.kind==NAV_PROMPT&&directState.pending(),"bare jump-to-nav prompts for destination");
+    Command bareReply=directState.resolve("field","美麗島站",Command.parse("美麗島站","英文","walking"),"",true,false,true,200500,true);
+    check(bareReply.kind==WALK_PLAN&&"美麗島站".equals(bareReply.value)&&"direct".equals(bareReply.option)&&!directState.pending(),"bare reply after prompt launches walking HUD immediately in direct mode");
+    Command midResume=directState.resolve("field","跳導航",Command.parse("跳導航","英文","walking"),"",true,true,true,201000,true);
+    check(midResume.kind==WALK_START&&"resume".equals(midResume.option),"jump-to-nav during active walk returns to live navigation screen");
+    Command midChange=directState.resolve("field","改去中央公園",Command.parse("改去中央公園","英文","walking"),"",true,true,true,201200,true);
+    check(midChange.kind==WALK_PLAN&&"中央公園".equals(midChange.value)&&"direct".equals(midChange.option),"mid-walk spoken correction reroutes directly");
+    Command midRoute=directState.resolve("field","導航到台北 101",Command.parse("導航到台北 101","英文","walking"),"",true,true,true,201400,true);
+    check(midRoute.kind==WALK_PLAN&&"台北 101".equals(midRoute.value)&&"direct".equals(midRoute.option),"mid-walk new destination replaces route directly");
+    LensReader.Turn bareTurn=new LensReader.Turn("501","美麗島站",true);
+    bareTurn.complete(AgentServer.Reply.navPanel("隨行導航：美麗島站"));
+    check("n".equals(bareTurn.panel("501"))&&!bareTurn.allowNext("501"),"bare place resolved to navPanel switches full-screen lens to navigation HUD");
+    LensReader.Turn recTurn=new LensReader.Turn("502","跳錄音",true);
+    recTurn.complete(AgentServer.Reply.recPanel("Pixel 已開始錄音"));
+    check("c".equals(recTurn.panel("502"))&&!recTurn.allowNext("502"),"recPanel switches full-screen lens to recording HUD");
+    LensReader.Turn noKeyTurn=new LensReader.Turn("503","導航到台北車站",true);
+    noKeyTurn.complete(new AgentServer.Reply("尚未設定 Google Routes 金鑰","info","隨行導航",true));
+    check(noKeyTurn.panel("503").isEmpty(),"missing key diagnostic stays readable as 5-line notice instead of empty panel");
   }
   static void media()throws Exception{
     cmd("開始日文翻譯。",INTERPRET,"","ja");
@@ -133,6 +158,22 @@ public final class PhoneTest {
     cmd("开始自动翻译",INTERPRET,"","auto");
     cmd("聲控 自動翻譯",INTERPRET,"","auto");
     cmd("開始翻譯",INTERPRET,"","auto");
+    cmd("跳翻譯",INTERPRET,"","auto");
+    cmd("切到翻譯",INTERPRET,"","auto");
+    cmd("字幕翻譯",INTERPRET,"","auto");
+    cmd("開啟字幕翻譯",INTERPRET,"","auto");
+    cmd("翻譯字幕",INTERPRET,"","auto");
+    cmd("即時字幕",INTERPRET,"","default");
+    cmd("雙語字幕",INTERPRET,"","auto");
+    cmd("聽取翻譯",INTERPRET,"","auto");
+    cmd("聽取字幕翻譯",INTERPRET,"","auto");
+    cmd("幫我聽英文",INTERPRET,"","en");
+    cmd("聽英文翻譯",INTERPRET,"","en");
+    cmd("英文字幕翻譯",INTERPRET,"","en");
+    cmd("幫我聽日文",INTERPRET,"","ja");
+    cmd("聽日文翻譯",INTERPRET,"","ja");
+    cmd("日文字幕",INTERPRET,"","ja");
+    check(InterpretText.detect("新宿駅").equals("ja")&&InterpretText.detect("満席").equals("ja")&&InterpretText.detect("税込").equals("ja"),"common Japanese station and restaurant kanji");
     cmd("停止自動翻譯",INTERPRET_STOP,"","");
     cmd("開始自動翻譯會怎樣？",ASK,"開始自動翻譯會怎樣？","");
     check(InterpretText.detect("明日は JR で行きます。").equals("ja"),"mixed Japanese sentence");
@@ -262,6 +303,25 @@ public final class PhoneTest {
     cmd("聲控開始錄音",RECORD,"","");
     cmd("錄音",RECORD,"","manual");
     cmd("打開錄音",RECORD,"","manual");
+    cmd("跳錄音",RECORD,"","");
+    cmd("跳到錄音",RECORD,"","");
+    cmd("切到錄音",RECORD,"","");
+    cmd("錄音模式",RECORD,"","");
+    cmd("幫我錄音",RECORD,"","");
+    cmd("回錄音",RECORD,"","");
+    cmd("錄音畫面",RECORD,"","");
+    cmd("跳持續錄音",RECORD,"","continuous");
+    cmd("跳筆記",LIVE_NOTE,"","");
+    cmd("跳導航",WALK_HOME,"","walking");
+    cmd("切到導航",WALK_HOME,"","walking");
+    cmd("回到導航",WALK_HOME,"","walking");
+    cmd("導航畫面",WALK_HOME,"","walking");
+    cmd("跳導航到台北車站",ROUTE,"台北車站","walking");
+    cmd("切到導航去高雄車站",ROUTE,"高雄車站","walking");
+    cmd("接回 24 小時內的對話",CONVERSATION,"","");
+    cmd("繼續昨晚的對話",CONVERSATION,"","");
+    check(Command.fastAction("導航到台北車站")&&Command.fastAction("跳導航")&&Command.fastAction("跳錄音")&&Command.fastAction("字幕翻譯"),"complete action commands commit without 6-12s wait");
+    check(!Command.fastAction("我想問明天去京都")&&!Command.fastAction("我要導航")&&!Command.fastAction("導航到台北的"),"conversational questions and unfinished destinations keep full pause window");
     cmd("停止持續錄音",CAPTURE_STOP,"","");
     check(Command.endRecording("隨行，停止錄音。")&&Command.endRecording("结束录音"),"explicit stop phrase");
     check(!Command.endRecording("他說要停止錄音")&&!Command.endRecording("錄音的時候不要停止錄音"),"not an isolated stop");
@@ -318,6 +378,16 @@ public final class PhoneTest {
     cmd("打開 Gemini",OPEN,"Gemini","");
     cmd("記筆記，開新對話",NOTE,"開新對話","");
     cmd("翻成日文，開新對話",TRANSLATE,"開新對話","日文");
+    cmd("呃，隨行，幫我設定導航到台北車站。",ROUTE,"台北車站","walking");
+    cmd("那個，雷鳥，帶我走去大安森林公園",ROUTE,"大安森林公園","walking");
+    cmd("嗯，Hello RayNeo，導航到高雄車站",ROUTE,"高雄車站","walking");
+    cmd("我要去台北車站，幫我導航。",ROUTE,"台北車站","walking");
+    cmd("我想走路去松山文創園區，請幫我開啟導航",ROUTE,"松山文創園區","walking");
+    cmd("好，確認規劃。",WALK_PLAN,"","walking");
+    cmd("好的，開始步行",WALK_START,"","");
+    cmd("好，結束導航",WALK_STOP,"","");
+    cmd("那個是什麼？",ASK,"那個是什麼？","");
+    cmd("不好意思，請問札幌會下雪嗎？",ASK,"不好意思，請問札幌會下雪嗎？","");
     cmd("打開 LINE",OPEN,"LINE","");
     cmd("開啟 YouTube",OPEN,"YouTube","");
     cmd("打開 https://example.org",UNKNOWN,"","");
@@ -489,8 +559,12 @@ public final class PhoneTest {
     AtomicReference<String> navClient=new AtomicReference<>("test.nav");
     AtomicLong prepared=new AtomicLong();
     AtomicReference<String> translated=new AtomicReference<>("");
+    AtomicInteger pausePref=new AtomicInteger(6);
+    AtomicBoolean interpMode=new AtomicBoolean(false);
     NativeSpeech fragments=new NativeSpeech();
     AgentServer.Handler handler=new AgentServer.Handler(){
+      public int pauseSeconds(){return pausePref.get();}
+      public boolean interpreting(){return interpMode.get();}
       public NativeSpeech.Result nativeSpeech(String text,String session,int turn,String prior){
         return fragments.accept(text,session,turn,prior,System.nanoTime()/1000000L,s->Command.parse(s,"英文","walking").kind);
       }
@@ -535,12 +609,13 @@ public final class PhoneTest {
         if(text.equals("台湾的首都是哪里？")){sink.delta("台北。");return new AgentServer.Reply("台北。");}
         if(text.startsWith("我想問的是現在日本"))return new AgentServer.Reply("回答分很多行。".repeat(19));
         if(text.equals("stream")){sink.delta("台");sink.delta("北");return new AgentServer.Reply("台北");}
+        if(text.equals("interp-fast"))return AgentServer.Reply.listen("東京駅\n東京車站");
         last.set(text);calls.incrementAndGet();return new AgentServer.Reply("收到「"+text+"」","check","隨行",true);
       }
     };
     WorkshopApps empty=new WorkshopApps("","","","");
     check(!empty.reader("")&&!empty.reader(null)&&!empty.subtitles(""),"empty configuration denies all app IDs");
-    check(SAMPLE.main(SAMPLE.field)&&!SAMPLE.main(SAMPLE.talk)&&!SAMPLE.subtitles(SAMPLE.field),"separate workshop roles");
+    check(SAMPLE.main(SAMPLE.field)&&!SAMPLE.main(SAMPLE.talk)&&!SAMPLE.subtitles(SAMPLE.field)&&SAMPLE.translator(SAMPLE.translate)&&!SAMPLE.recorder(SAMPLE.translate)&&SAMPLE.recorder(SAMPLE.record)&&!SAMPLE.translator(SAMPLE.record),"separate workshop roles including dedicated translate & record apps");
     for(String bad:new String[]{"https://example.com/","x x.foo","dev.example.field","dev..field","*","a.b\nc.d","dev.fixture.caption"}){
       try{new WorkshopApps(bad,SAMPLE.caption,"","");throw new AssertionError("accepted invalid or duplicate ID");}
       catch(IllegalArgumentException expected){}
@@ -613,7 +688,7 @@ public final class PhoneTest {
       String sessionHeader="X-Spare-Session: native-small-window\r\n";
       String head=post(CHAT,chat("我想問一下。"),sessionHeader);
       check(head.contains("keep_listening")&&head.contains("\"seconds\":45")&&!head.contains("end_conversation")
-          &&speech(head).contains("接著說")&&head.endsWith("data: [DONE]\n\n")&&calls.get()==3,"prompt without model");
+          &&speech(head).contains("接著說")&&!speech(head).contains("你說")&&head.endsWith("data: [DONE]\n\n")&&calls.get()==3,"prompt without model or duplicate echo delay");
       String together=post(CHAT,chat("京都有哪些景點？"),sessionHeader);
       check(last.get().equals("我想問一下京都有哪些景點？")&&calls.get()==4&&
           speech(together).startsWith(AgentServer.transcript(last.get())),"native ASR fragments committed together");
@@ -629,7 +704,13 @@ public final class PhoneTest {
       String delayedPlan=post(CHAT,chat("慢速路線測試"),sessionHeader);
       int beforePlan=delayedPlan.indexOf("正在定位"),meterAt=delayedPlan.indexOf("誤差約 38 公尺"),routeAt=delayedPlan.indexOf("路線已備妥");
       check(beforePlan>0&&meterAt>beforePlan&&routeAt>meterAt&&delayedPlan.contains("\"type\":\"progress\""),"native progress precedes route");
-      check(!speech(delayedPlan).contains("誤差約")&&!delayedPlan.contains("end_conversation")&&delayedPlan.endsWith("data: [DONE]\n\n"),"silent status without closing the next turn");
+      check(!speech(delayedPlan).contains("誤差約")&&delayedPlan.contains("keep_listening")&&!delayedPlan.contains("end_conversation")&&delayedPlan.endsWith("data: [DONE]\n\n"),"silent status arms hands-free follow-up without closing the next turn");
+      interpMode.set(true);
+      long tInterp0=System.nanoTime();
+      String fastSub=post(CHAT,chat("interp-fast"),sessionHeader);
+      long interpElapsedMs=(System.nanoTime()-tInterp0)/1000000L;
+      interpMode.set(false);
+      check(!speech(fastSub).contains("你說")&&speech(fastSub).contains("東京駅\n東京車站")&&fastSub.contains("keep_listening")&&interpElapsedMs<500,"native interpreter skips caption delay and outputs bilingual lines");
       check(post("/v1/spare/app/ask","{\"app\":\""+LEGACY+"\",\"arg\":\"16.1\"}",appAuth).contains("404"),"no mismatched result");
       String voicePath="/v1/spare/app/talk",voiceHeader="X-Spare-App: "+SAMPLE.talk+"\r\n";
       String capUrl="/v1/spare/app/caption/part",capHeader="X-Spare-App: "+SAMPLE.caption+"\r\n";
@@ -778,6 +859,16 @@ public final class PhoneTest {
       check(post(voicePart,speech.apply(8121,"前半"),voiceHeader).contains("前半"),"prep");
       check(post(voicePart,speech.apply(108121," "),voiceHeader).contains("沒有聽清楚"),"empty second segment rejected cleanly");
       check(post(u+"discard",speech.apply(8121,null),voiceHeader).contains("取消"),"drop draft");
+      pausePref.set(9);
+      String customPause=post(voicePart,speech.apply(8122,"我想問明天去京都"),voiceHeader);
+      check(customPause.contains("08122000100011009p"),"configurable 9s pause encoded in partial frame");
+      String dedupDraft=post(voicePart,speech.apply(108122,"去京都會下雪嗎？"),voiceHeader);
+      check(dedupDraft.contains("我想問明天去京都會下雪嗎？")&&!dedupDraft.contains("去京都去京都"),"full-screen draft deduplicates overlapping dictation");
+      check(post(u+"discard",speech.apply(8122,null),voiceHeader).contains("取消"),"drop custom pause draft");
+      pausePref.set(6);
+      String fastNav=post(voicePart,speech.apply(8123,"導航到台北車站"),voiceHeader);
+      check(fastNav.contains("08123000100011001p"),"action command encodes 1001 fast-commit in partial frame");
+      check(post(u+"discard",speech.apply(8123,null),voiceHeader).contains("取消"),"drop fast-commit test draft");
       int safe=calls.get();
       for(String path0:new String[]{"front/1","hud/9"}){
         check(raw("GET "+u+path0+" HTTP/1.1\r\n"+HOST+AUTH+"X-Spare-App: test.nav\r\n\r\n").contains("403"),"panel app allowlist");
@@ -949,6 +1040,15 @@ public final class PhoneTest {
     check(!WakePhrase.matches(e),"no partial or missing word metadata");
     e.put("result",words);
     check(WakePhrase.matches(e),"final keyword");
+    JSONArray heyWords=new JSONArray();
+    for(String word:new String[]{"hey","ray","neo"}){
+      int n=heyWords.length();
+      heyWords.put(new JSONObject().put("word",word).put("start",0.28*n).put("end",0.28*(n+1)).put("conf",0.94));
+    }
+    check(!WakePhrase.matches(new JSONObject().put("text","hey ray neo").put("result",heyWords)),"hey ray neo stays negative distractor on Pixel to avoid colliding with glasses Hey RayNeo");
+    JSONArray heyAfter=new JSONArray().put(new JSONObject().put("word","[unk]").put("start",0.0).put("end",0.7));
+    for(int j=0;j<3;j++)heyAfter.put(new JSONObject(heyWords.getJSONObject(j).toString()).put("start",1.8+0.28*j).put("end",1.8+0.28*(j+1)));
+    check(!WakePhrase.matches(new JSONObject().put("text","[unk] hey ray neo").put("result",heyAfter)),"hey ray neo distractor rejected after ambient silence");
     JSONArray after=new JSONArray().put(new JSONObject().put("word","[unk]").put("start",0.0).put("end",0.8));
     for(int j=0;j<3;j++)after.put(new JSONObject(words.getJSONObject(j).toString()).put("start",2+0.3*j).put("end",2+0.3*(j+1)));
     JSONObject ambient=new JSONObject().put("result",after).put("text","[unk] hello ray neo");

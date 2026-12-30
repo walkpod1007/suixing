@@ -19,6 +19,10 @@ final class NavStep {
   final String distance,road,action;
   NavStep(Move m,String d,String r,String a){move=m;distance=d;road=r;action=a;}
   static NavStep demo(){return new NavStep(Move.RIGHT,"120 公尺","示範路","右轉");}
+  static NavStep status(String eyebrow,String large,String detail){
+    return new NavStep(Move.NONE,Command.clip(eyebrow==null?"":eyebrow,14),
+      Command.clip(detail==null?"":detail,12),Command.clip(large==null?"":large,7));
+  }
   static NavStep example(int i){
     switch(i){
       case 0:return demo();

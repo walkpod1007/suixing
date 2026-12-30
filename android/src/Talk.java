@@ -7,6 +7,7 @@ import org.json.*;
 /** Only our own completed Gemini turns. Never use third-party chat history as commands. */
 final class Talk {
   static final long KEEP_MS=7L*24*60*60*1000;
+  static final long CONTINUITY_MS=24L*60*60*1000;
   static final int LIMIT=200000;
   static final int RESERVE=2000;
   static final int MEMORY=4800;
@@ -14,6 +15,9 @@ final class Talk {
   static final long REPLY_MS=150000;
   static String day(long now){
     return new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(new Date(now));
+  }
+  static boolean within24h(long earlier,long now){
+    return earlier<=now&&now-earlier<CONTINUITY_MS;
   }
   static String title(String day,int part){
     return "隨行 "+day.substring(5).replace('-','/')+(part>1?" · "+part:"");
@@ -36,13 +40,15 @@ final class Talk {
     final List<Pair> recent;
     final boolean rollover,manual,newDay;
     final String day;
-    final long units;
+    final long units,now;
     Plan(List<Pair> recent,long used,String next,boolean manual,long now){
+      this.now=now;
       this.recent=new ArrayList<>();
       for(Pair p:recent)if(p.at>now-KEEP_MS&&p.at<=now&&!p.question.isEmpty()&&!p.answer.isEmpty())this.recent.add(p);
       this.manual=manual;
       day=Talk.day(now);
-      newDay=!this.recent.isEmpty()&&!day.equals(Talk.day(last().at));
+      // Preserve active conversation continuity across midnight for up to 24 hours.
+      newDay=!this.recent.isEmpty()&&!Talk.within24h(last().at,now);
       units=used;
       rollover=!manual&&!newDay&&!this.recent.isEmpty()&&used+estimate(next)+RESERVE>=LIMIT;
     }

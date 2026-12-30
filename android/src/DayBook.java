@@ -4,12 +4,13 @@ import android.content.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/** Single active Gemini conversation per local day. No Google account, chat URL or title list. */
+/** Single active Gemini conversation across a 24-hour rolling window. No Google account, chat URL or title list. */
 final class DayBook {
   static final String PREF="field.daily";
   private static final String TEST_PREF="field.test.daily";
   final String day,title,previous,scope;
   final int part;
+  final long timestamp;
   final boolean resume;
   final boolean known;
   final boolean receiptOnly;
@@ -20,15 +21,19 @@ final class DayBook {
   private DayBook(Context c,Talk.Plan plan,boolean sync,boolean diagnostic){
     scope=diagnostic?TEST_PREF:PREF;
     this.sync=sync;
-    day=plan.day;
+    timestamp=plan.now;
     SharedPreferences p=c.getSharedPreferences(scope,Context.MODE_PRIVATE);
-    boolean today=day.equals(p.getString("day",""));
-    int old=today?p.getInt("part",0):0;
-    boolean reset=plan.manual||plan.rollover||plan.newDay&&!today||p.getBoolean("reset",false);
-    resume=!reset&&(today||!plan.fresh());
+    String savedDay=p.getString("day","");
+    long savedAt=p.getLong("at",0);
+    long lastAt=plan.last()!=null?plan.last().at:savedAt;
+    boolean activeWindow=!savedDay.isEmpty()&&(savedDay.equals(plan.day)||(lastAt>0&&Talk.within24h(lastAt,plan.now)));
+    boolean reset=plan.manual||plan.rollover||plan.newDay||p.getBoolean("reset",false);
+    resume=!reset&&(activeWindow||!plan.fresh());
+    day=resume&&!savedDay.isEmpty()?savedDay:(!plan.fresh()&&plan.last()!=null?Talk.day(plan.last().at):plan.day);
+    int old=savedDay.equals(day)?p.getInt("part",0):0;
     part=Math.max(1,old+(resume?0:1));
     title=Talk.title(day,part)+(diagnostic?" · 測試":"");
-    known=resume&&today&&title.equals(p.getString("title",""));
+    known=resume&&savedDay.equals(day)&&title.equals(p.getString("title",""));
     previous=known?p.getString("last",""):"";
     receiptOnly=known&&p.getBoolean("receiptOnly",false);
     named=known&&p.getBoolean("named",false);
@@ -42,10 +47,15 @@ final class DayBook {
   }
   boolean matches(String text){return !previous.isEmpty()&&previous.equals(fingerprint(text));}
   static String currentTitle(Context c){
+    return currentTitle(c,System.currentTimeMillis());
+  }
+  static String currentTitle(Context c,long now){
     SharedPreferences p=c.getSharedPreferences(PREF,Context.MODE_PRIVATE);
-    String today=Talk.day(System.currentTimeMillis());
-    if(!today.equals(p.getString("day",""))||!p.getBoolean("named",false)||p.getBoolean("reset",false))return "";
-    String expected=Talk.title(today,Math.max(1,p.getInt("part",1)));
+    String savedDay=p.getString("day","");
+    long savedAt=p.getLong("at",0);
+    boolean activeWindow=!savedDay.isEmpty()&&(savedDay.equals(Talk.day(now))||(savedAt>0&&Talk.within24h(savedAt,now)));
+    if(!activeWindow||!p.getBoolean("named",false)||p.getBoolean("reset",false))return "";
+    String expected=Talk.title(savedDay,Math.max(1,p.getInt("part",1)));
     return expected.equals(p.getString("title",""))?expected:"";
   }
   void remember(Context c,String sent){
@@ -56,6 +66,7 @@ final class DayBook {
   void remember(Context c,String sent,boolean requireReceipt){
     c.getSharedPreferences(scope,Context.MODE_PRIVATE).edit().clear().putString("day",day)
       .putString("title",title).putInt("part",part).putBoolean("named",named)
+      .putLong("at",timestamp>0?timestamp:System.currentTimeMillis())
       .putBoolean("receiptOnly",requireReceipt||sent.isEmpty()&&receiptOnly)
       .putString("last",sent.isEmpty()?previous:fingerprint(sent)).commit();
   }
@@ -68,8 +79,10 @@ final class DayBook {
   static void prune(Context c,long now){
     for(String name:new String[]{PREF,TEST_PREF}){
       SharedPreferences p=c.getSharedPreferences(name,Context.MODE_PRIVATE);
-      String day=p.getString("day","");
-      if(!day.isEmpty()&&!day.equals(Talk.day(now)))p.edit().clear().commit();
+      String savedDay=p.getString("day","");
+      long savedAt=p.getLong("at",0);
+      boolean expired=savedAt>0?!Talk.within24h(savedAt,now):(!savedDay.isEmpty()&&!savedDay.equals(Talk.day(now)));
+      if(expired)p.edit().clear().commit();
     }
   }
 }

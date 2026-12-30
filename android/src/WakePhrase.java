@@ -2,8 +2,9 @@ package com.dog3c.field;
 
 import org.json.*;
 
-/** Only an isolated, finalized phrase is accepted. Alternatives give the
- * decoder somewhere to put similar speech instead of forcing a match. */
+/** Only an isolated, finalized "hello ray neo" phrase is accepted on Pixel.
+ * "hey ray neo" stays in GRAMMAR as a negative distractor so Pixel never fires
+ * a competing spare.say push that interrupts the glasses' native Hey RayNeo mic! */
 final class WakePhrase {
   static final String GRAMMAR="[\"hello ray neo\",\"hello radio\",\"hello rainy\",\"hello rainbow\","+
     "\"hello how are you\",\"hello friend\",\"hello there\",\"hey ray neo\",\"hello rachel\","+
@@ -14,8 +15,6 @@ final class WakePhrase {
     JSONArray words=event.optJSONArray("result");
     if(words==null||words.length()<3)return false;
     int first=words.length()-3;
-    // In ambient speech Vosk can group an earlier unknown utterance and a
-    // new keyword in one result. Require an acoustic gap before the keyword.
     if(first>0){
       JSONObject prior=words.optJSONObject(first-1),hello=words.optJSONObject(first);
       if(prior==null||hello==null)return false;

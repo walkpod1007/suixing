@@ -34,6 +34,7 @@ test('talk-lens.mjs', '--field');
 test('talk-lens.mjs');
 test('lens.mjs');
 test('caption.mjs');
+test('dedicated-apps.mjs');
 for (const trace of ['beta-40.csv', 'release-36.csv']) {
   console.log('Replaying ' + trace + ' with a fresh lens session.');
   test('lens-continuity.mjs', '--field', 'tests/emulator/' + trace, '720');

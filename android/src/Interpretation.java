@@ -40,6 +40,7 @@ final class Interpretation {
   // Positive tickets are reserved for the lens apps. Zero is never a valid
   // dictation ticket and belongs only to the native, authenticated Agent.
   private static final int CAPTIONS=99999, NATIVE=0;
+  static final long IDLE_LIMIT_MS=300000L;
   private static final class Run {
     int key,order;
     volatile String lang;
@@ -90,7 +91,10 @@ final class Interpretation {
   static boolean active(){return current!=null;}
   static boolean nativeActive(){Run p=current;return p!=null&&p.key==NATIVE;}
   private static boolean valid(String lang){return "ja".equals(lang)||"en".equals(lang)||"auto".equals(lang);}
-  private static void warm(Context c,String lang){if(!"auto".equals(lang))PocketTranslator.warm(c,lang);}
+  private static void warm(Context c,String lang){
+    if("auto".equals(lang)){PocketTranslator.warm(c,"ja");PocketTranslator.warm(c,"en");}
+    else PocketTranslator.warm(c,lang);
+  }
   static synchronized boolean prepared(){return !preparedLang.isEmpty();}
   static synchronized long selection(){return prepared()?generation:0;}
   static synchronized String choice(){return preparedLang;}
@@ -109,7 +113,7 @@ final class Interpretation {
     // selection survives this open, but never a lock or service shutdown.
     stop();if(!pairs.isEmpty())clear();if(!unlocked)cancelPrepared();
   }
-  static String preferred(Context c){String lang=Assistant.prefs(c).getString("interpret","ja");return valid(lang)?lang:"ja";}
+  static String preferred(Context c){String lang=Assistant.prefs(c).getString("interpret","auto");return valid(lang)?lang:"auto";}
   static String language(){Run s=current;return s==null?"":s.lang;}
   static synchronized List<Pair> recent(){return new ArrayList<>(pairs);}
   static synchronized void clear(){pairs.clear();updates++;}
@@ -124,7 +128,7 @@ final class Interpretation {
     if(!unlocked)cancelPrepared();
     long now=SystemClock.elapsedRealtime();
     Run p=current;
-    if(p!=null&&(!unlocked||now-p.last>(p.key==CAPTIONS?120000L:46000L)||now-p.start>=1800000L))stop();
+    if(p!=null&&(!unlocked||now-p.last>IDLE_LIMIT_MS||now-p.start>=7200000L))stop();
     if(!pairs.isEmpty()&&(!unlocked||current==null&&now>=eraseAt))clear();
   }
   static synchronized String begin(Context c,int key,String choice)throws JSONException{
@@ -217,7 +221,7 @@ final class Interpretation {
         if(!nativeActive()||current.order!=order)return AgentServer.Reply.failure("翻譯已停止。");
         Pair pair=pairs.peekFirst();
         if(pair==null||pair.number!=order)return AgentServer.Reply.listen(InterpretText.name(current.lang)+" → 繁中，請說。");
-        return AgentServer.Reply.listen(pair.issue.isEmpty()?pair.result:InterpretText.hint(pair.issue,pair.lang));
+        return AgentServer.Reply.listen(pair.issue.isEmpty()?pair.spoken+"\n"+pair.result:InterpretText.hint(pair.issue,pair.lang));
       }
     }catch(Exception e){return AgentServer.Reply.failure("沒有完成翻譯，請再試一次。");}
   }

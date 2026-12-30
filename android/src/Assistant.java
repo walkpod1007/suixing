@@ -14,10 +14,15 @@ final class Assistant {
   }
   static SharedPreferences prefs(Context c){return c.getSharedPreferences("field",Context.MODE_PRIVATE);}
   static boolean nativeMode(Context c){return !prefs(c).getBoolean("apiMode",false);}
+  static boolean directNav(Context c){return prefs(c).getBoolean("directNav",true);}
   static String provider(Context c){return nativeMode(c)?"Gemini · Pixel":selected(c).label;}
   static Model selected(Context c){return Model.resolve(prefs(c).getString("model",null));}
   static int option(Context c,String name,int fallback){
     int v=prefs(c).getInt(name,fallback);return v>=0&&v<4?v:fallback;
+  }
+  static int pauseSeconds(Context c){
+    int s=prefs(c).getInt("pauseSeconds",6);
+    return s==4||s==6||s==9||s==12?s:6;
   }
   static Command parse(Context c,String text){
     return Command.parse(text,Command.LANGS[option(c,"target",1)],Command.MODES[option(c,"travel",0)]);
@@ -53,16 +58,19 @@ final class Assistant {
   String outcome="local";
   void cancel(){cancelled=true;MiniMax m=model;if(m!=null)m.cancel();Gemini g=nativeChat;if(g!=null)g.cancel();}
   Reply run(Context c,Command cmd,boolean glasses){
-    return run(c,cmd,glasses,null);
+    return run(c,cmd,glasses,null,false);
   }
   Reply run(Context c,Command cmd,boolean glasses,ModelStream.Sink sink){
+    return run(c,cmd,glasses,sink,false);
+  }
+  Reply run(Context c,Command cmd,boolean glasses,ModelStream.Sink sink,boolean lensHud){
     if(cancelled)return Reply.failure("已取消。");
     try{
       switch(cmd.kind){
         case HELP:return new Reply(Command.help());
         case CONVERSATION:
           if(glasses&&!LensAccess.unlocked(c))return Reply.failure("請先解鎖手機，再開始對話。");
-          return Reply.listen(nativeMode(c)?"請說，會接續今天的 Gemini 對話。\n說「暫停」可停止接話。":"請說，說「暫停」可停止接話。");
+          return Reply.listen(nativeMode(c)?"請說，會接續 24 小時內的 Gemini 對話。\n說「暫停」可停止接話。":"請說，說「暫停」可停止接話。");
         case NEW_CHAT:case CLEAN_CHAT:
           if(!nativeMode(c))return new Reply("這個功能適用於 Pixel 上的 Gemini 對話。");
           Reply started=Gemini.fresh(c,cmd.kind==Command.Kind.NEW_CHAT);
@@ -86,27 +94,32 @@ final class Assistant {
         case NAV_CANCEL:return new Reply(cmd.value,"nav","隨行導航",true);
         case WALK_PLAN:
           if(!glasses||cmd.value.isEmpty())return Reply.failure("請先說「導航到」加地點，再核對目的地。");
-          return Actions.open(c,cmd,true);
+          return Actions.open(c,cmd,true,lensHud);
         case WALK_STOP:
           if(VoicePlan.cancelLaunch())return new Reply("已取消規劃。","check","隨行導航",true);
           if(MapLens.demoActive()){MapLens.main.post(MapLens::endDemo);return new Reply("已結束導航示範。","check","隨行導航",true);}
           if(WalkService.active==null)return new Reply("隨行沒有進行中的步行導航。","info","隨行導航",true);
           WalkService.end();return new Reply("已停止步行導航。","check","隨行導航",true);
         case WALK_START:
-          return new Reply(WalkService.confirm()?"已開始步行。請看「隨行」或「隨行導航」。":"請先確認目的地，等路線備妥後再說「開始步行」。","nav","隨行導航",true);
+          if("resume".equals(cmd.option)&&WalkService.active!=null)
+            return lensHud?Reply.navPanel("已切回隨行導航畫面。"):new Reply("正在步行導航前往"+Taiwan.spoken(WalkService.active.destination)+"。","nav","隨行導航",true);
+          if(WalkService.confirm())
+            return lensHud?Reply.navPanel("已開始步行。請看「隨行」或「隨行導航」。"):new Reply("已開始步行。請看「隨行」或「隨行導航」。","nav","隨行導航",true);
+          return new Reply("請先說「導航到」加地點，啟動步行導航。","info","隨行導航",true);
         case TURN_DEMO:
-          if(MapLens.navigating())return new Reply("正在接收地圖指示，已略過示範。","nav","導航中",true);
+          if(MapLens.navigating())return lensHud?Reply.navPanel("正在接收地圖指示，已略過示範。"):new Reply("正在接收地圖指示，已略過示範。","nav","導航中",true);
           MapLens.main.post(MapLens::demo);
-          return new Reply("四十秒示範可在「隨行」或「隨行導航」查看。","nav","示範路線",true);
+          return lensHud?Reply.navPanel("四十秒示範可在「隨行」或「隨行導航」查看。"):new Reply("四十秒示範可在「隨行」或「隨行導航」查看。","nav","示範路線",true);
         case TURN:
           NavStep step=MapLens.step();
           if(step==null){
             WalkService walking=WalkService.active;
             if(walking!=null&&walking.state==WalkService.Phase.GUIDING)
-              return new Reply("暫停顯示方向。"+walking.positionHint+"。請先確認現場路況。","nav","確認位置",true);
-            return new Reply("目前沒有明確的轉向指示，請以手機地圖為準。","nav","等待導航",true);
+              return lensHud?Reply.navPanel("暫停顯示方向。"+walking.positionHint):new Reply("暫停顯示方向。"+walking.positionHint+"。請先確認現場路況。","nav","確認位置",true);
+            return new Reply("目前沒有明確的轉向指示，請以手機地圖為準。","info","等待導航",true);
           }
-          return new Reply((MapLens.demoActive()?"這是示範。":"")+step.spoken(),"nav",step.move.symbol+"  "+step.action,true);
+          return lensHud?Reply.navPanel((MapLens.demoActive()?"這是示範。":"")+step.spoken()):
+            new Reply((MapLens.demoActive()?"這是示範。":"")+step.spoken(),"nav",step.move.symbol+"  "+step.action,true);
         case END:return new Reply("好。","","",true);
         case NOTE:
           if(cmd.value.isEmpty())return new Reply("請在「記筆記」後面說出內容。");
@@ -115,7 +128,7 @@ final class Assistant {
         case COUNT:
           int books=Notebook.get(c).today();
           return new Reply("今天有 "+today(c)+" 則單句筆記"+(books>0?"，另有 "+books+" 份即時紀錄":"")+"。","info","手機筆記",true);
-        case WALK_HOME:case UNKNOWN:case OPEN:case ROUTE:return Actions.open(c,cmd,glasses);
+        case WALK_HOME:case UNKNOWN:case OPEN:case ROUTE:return Actions.open(c,cmd,glasses,lensHud);
         case TRANSLATE:case ASK:
           if(cmd.value.isEmpty())return new Reply(cmd.kind==Command.Kind.ASK?"請說出問題。":"請說出要翻譯的句子。");
           if(nativeMode(c)){

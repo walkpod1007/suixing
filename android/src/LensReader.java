@@ -11,6 +11,7 @@ final class LensReader {
   static final class Turn {
     final String id,prompt,day;
     final long born=System.nanoTime();
+    final long createdAt;
     final String spoken;
     private List<String> question;
     private String text="";
@@ -21,14 +22,15 @@ final class LensReader {
     private List<String> answer=Collections.emptyList();
     private String state="wait";
     private StringBuilder live=new StringBuilder();
-    Turn(String id,String raw){this(id,raw,false);}
-    Turn(String id,String raw,boolean conversation){
-      this.id=id;prompt=raw;day=Talk.day(System.currentTimeMillis());
+    Turn(String id,String raw){this(id,raw,false,System.currentTimeMillis());}
+    Turn(String id,String raw,boolean conversation){this(id,raw,conversation,System.currentTimeMillis());}
+    Turn(String id,String raw,boolean conversation,long nowMs){
+      createdAt=nowMs;this.id=id;prompt=raw;day=Talk.day(createdAt);
       spoken=Taiwan.spoken(raw);dense=conversation;question=wrap(spoken,dense);
       if(conversation){
         Command.Kind k=Command.parse(raw,"繁體中文","walking").kind;
         switch(k){
-          case ROUTE:case TURN:case TURN_DEMO:case WALK_HOME:case WALK_START:tool="n";break;
+          case ROUTE:case TURN:case TURN_DEMO:case WALK_HOME:case WALK_PLAN:case WALK_START:tool="n";break;
           case RECORD:tool="c";break;
           default:break;
         }
@@ -47,8 +49,8 @@ final class LensReader {
       live=null;state=error?"error":"done";
     }
     synchronized boolean transientPrompt(){return transientPrompt;}
-    // A prompt is explicitly marked by the local router. A generated answer
-    // can never select a navigation screen or request a destination.
+    // A prompt or live panel is explicitly marked by the local router. A
+    // generated model answer can never select a navigation or recording screen.
     synchronized void complete(AgentServer.Reply reply){
       if(reply.preview!=null){
         transientPrompt=true;eligible=false;tool="";
@@ -57,9 +59,18 @@ final class LensReader {
           AgentServer.Reply.failure("規劃未完成，請重新說目的地。")));
         return;
       }
-      if(reply.listenNext){
+      if("alert".equals(reply.icon)){
+        tool="";eligible=false;
+      }else if(reply.listenNext){
         transientPrompt=true;tool="";eligible=dense;promptedAt=System.nanoTime();
-      }else if(reply.end&&"nav".equals(reply.icon))eligible=false;
+      }else if(!reply.panel.isEmpty()){
+        if(dense)tool=reply.panel;
+        eligible=false;
+      }else if(reply.end&&"nav".equals(reply.icon)){
+        eligible=false;
+      }else if("info".equals(reply.icon)){
+        tool="";eligible=false;
+      }
       complete(reply.text,"alert".equals(reply.icon));
     }
     // A locating ticket stays on the same live reader page while the
@@ -78,10 +89,10 @@ final class LensReader {
       return now-born>LIFE||(promptedAt!=0&&now-promptedAt>=TimeUnit.MILLISECONDS.toNanos(VoiceRoute.LIMIT_MS));
     }
     synchronized boolean failed(){return "error".equals(state);}
-    // A turn that crosses midnight may finish on its own page. A fresh open
-    // must not replay yesterday. Only a zero key denotes a new open.
+    // A turn remains viewable across midnight within the 24-hour continuity window.
+    // Opening fresh after 24 hours must not replay stale history.
     boolean available(String requested,long now){
-      return !expired()&&(!"0".equals(requested)||Talk.day(now).equals(day));
+      return !expired()&&(!"0".equals(requested)||Talk.within24h(createdAt,now));
     }
     synchronized boolean allowNext(String expected){
       // The final page belongs to the active ticket, even if the date changed
@@ -159,8 +170,12 @@ final class LensReader {
     return lines;
   }
   static JSONObject partial(String id,String text,int pieces)throws JSONException{
+    return partial(id,text,pieces,6);
+  }
+  static JSONObject partial(String id,String text,int pieces,int pauseSeconds)throws JSONException{
     List<String> rows=wrap(Taiwan.spoken(text),true);
-    return frame("part",id,pieces,pieces,pieces+1,rows,Math.max(0,rows.size()-COMPACT_ROWS),COMPACT_ROWS);
+    int ans=pauseSeconds==1?1001:(pauseSeconds>=3&&pauseSeconds<=15&&pauseSeconds!=6?1000+pauseSeconds:pieces+1);
+    return frame("part",id,pieces,pieces,ans,rows,Math.max(0,rows.size()-COMPACT_ROWS),COMPACT_ROWS);
   }
   static JSONObject notice(String s,String text)throws JSONException{
     return frame(s,"0",1,1,1,wrap(text),0,ROWS);

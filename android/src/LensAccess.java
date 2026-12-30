@@ -36,6 +36,15 @@ public final class LensAccess extends AccessibilityService {
   static boolean unlocked(Context c){
     return c.getSystemService(PowerManager.class).isInteractive()&&!c.getSystemService(KeyguardManager.class).isDeviceLocked();
   }
+  static Context launchContext(Context fallback){
+    LensAccess service=active;
+    return service!=null&&unlocked(service)?service:fallback;
+  }
+  static void startFromGlasses(Context c,Intent launch){
+    LensAccess service=active;
+    if(service!=null&&unlocked(service))service.startActivity(launch);
+    else c.startActivity(launch);
+  }
   @Override protected void onServiceConnected(){
     super.onServiceConnected();
     // Only query live nodes on demand. Old RecyclerView and card nodes can remain
@@ -120,9 +129,9 @@ public final class LensAccess extends AccessibilityService {
       case "timeout":return "還沒取得完整文字，請查看 Pixel 上的 Gemini 對話。";
       case "confirm":return "Gemini 正等你在手機確認，請先查看提示。";
       case "no_new_chat":return "請先在 Gemini 開啟一個新對話再發問。";
-      case "no_today":return "還沒有今天的隨行對話。直接問第一句就會建立。";
-      case "today_missing":return "請在 Pixel 打開今天的隨行對話。我沒有另開新對話。";
-      case "title_failed":return "請在 Gemini 查看今天的隨行對話，還沒完成命名。";
+      case "no_today":return "24 小時內還沒有隨行對話。直接問第一句就會建立。";
+      case "today_missing":return "請在 Pixel 打開最近的隨行對話。我沒有另開新對話。";
+      case "title_failed":return "請在 Gemini 查看隨行對話，還沒完成命名。";
       case "changed":return "Gemini 的對話已切換，已停止讀取。";
       case "before_send":return "送出前對話已切換，這句沒有送出。請在 Pixel 確認輸入框。";
       case "visual_only":return "Gemini 只回了圖卡，請在 Pixel 查看。";
@@ -208,9 +217,32 @@ public final class LensAccess extends AccessibilityService {
     }
     return null;
   }
+  private static boolean interactive(AccessibilityNodeInfo node,AccessibilityNodeInfo stop){
+    for(AccessibilityNodeInfo cur=node;cur!=null;cur=cur.getParent()){
+      if(cur.isClickable()||cur.isEditable())return true;
+      if(cur.equals(stop))break;
+    }
+    return false;
+  }
+  private static void composeProse(AccessibilityNodeInfo n,StringBuilder body,int depth){
+    if(n==null||depth>9||!n.isVisibleToUser()||n.isPassword()||n.isClickable()||n.isEditable())return;
+    String id=n.getViewIdResourceName();
+    if(id!=null&&(id.contains("card_container")||id.contains("actions_")||id.contains("thinking_indicator")||
+        id.contains("toolbar")||id.contains("button")||id.contains("chip")||id.contains("source")||id.contains("disclaimer")))return;
+    int children=n.getChildCount();
+    if(children==0){
+      String part=value(n).trim();
+      if(!part.isEmpty()){
+        if(body.length()>0)body.append("\n");
+        body.append(part);
+      }
+      return;
+    }
+    for(int i=0;i<Math.min(24,children);i++)composeProse(n.getChild(i),body,depth+1);
+  }
   private static final class Answer {
     String text="";
-    boolean ready,rich,thinking,hasText;
+    boolean ready,rich,mounted,thinking,hasText;
     int matches,position=-1,row=-1;
     AccessibilityNodeInfo anchor;
     boolean different;
@@ -245,20 +277,24 @@ public final class LensAccess extends AccessibilityService {
       // On Pixel the final actions can be in the next RecyclerView item. Only
       // trust them after content from this prompt and before the next user's row.
       if(!(ID+"assistant_robin_content_message_container").equals(row.getViewIdResourceName())){
-        if((body.length()>0||out.rich)&&finished(row)){out.ready=true;break;}
+        if((body.length()>0||out.rich||out.mounted)&&finished(row)){out.ready=true;break;}
         continue;
       }
       AccessibilityNodeInfo message=one(row,"assistant_robin_message_content");
       if(message==null)continue;
-      if(!nodes(row,"assistant_robin_lr26_thinking_indicator").isEmpty())out.thinking=true;
+      if(!nodes(row,"assistant_robin_lr26_thinking_indicator").isEmpty()||
+         !nodes(row,"assistant_robin_thinking_indicator").isEmpty())out.thinking=true;
       if(!nodes(message,"assistant_eml_card_container").isEmpty())out.rich=true;
-      for(AccessibilityNodeInfo text:nodes(message,TEXT)){
-        if(out.rich&&(text.isClickable()||text.isEditable()))continue;
+      if(out.rich||message.getChildCount()>0)out.mounted=true;
+      List<AccessibilityNodeInfo> proseNodes=nodes(message,TEXT);
+      for(AccessibilityNodeInfo text:proseNodes){
+        if(out.rich&&interactive(text,message))continue;
         String part=value(text).trim();
         if(part.isEmpty())continue;
         if(body.length()>0)body.append("\n");
         body.append(part);
       }
+      if(proseNodes.isEmpty()&&!out.rich&&!out.thinking)composeProse(message,body,0);
       if(finished(row))out.ready=true;
     }
     out.hasText=body.length()>0;
@@ -461,7 +497,7 @@ public final class LensAccess extends AccessibilityService {
     // A recent short prompt can be identical in two different chats. Compare
     // a completed plain answer too. Live cards can legitimately change.
     if(a.thinking)return false;
-    if(a.rich&&receipt)return true;
+    if((a.rich||a.mounted)&&receipt)return true;
     if(!a.ready&&!inputIdle(root))return receipt;
     return normal(Talk.prose(a.text,true)).equals(normal(Talk.prose(last.answer,true)));
   }
@@ -639,10 +675,9 @@ public final class LensAccess extends AccessibilityService {
       j.before=null;j.anchored=true;phase="reading";
     }
     if(a.different){end(j,"changed","");return;}
-    // The verified reply may contain only a graphic. Require the final action
-    // row and a quiet composer. Never mine arbitrary card labels or buttons.
-    // A normal answer can arrive much later while the Stop icon is present.
-    if(a.matches>0&&a.rich&&a.ready&&!a.thinking&&!a.hasText&&!j.sawText&&inputIdle(root)){
+    // The verified reply may contain only a graphic or Compose card. Require the
+    // final action row and a quiet composer. Never mine arbitrary card buttons.
+    if(a.matches>0&&(a.rich||a.mounted)&&a.ready&&!a.thinking&&!a.hasText&&!j.sawText&&inputIdle(root)){
       if(j.cardAt==0)j.cardAt=now;
       if(now-j.cardAt>=4000){
         j.visualOnly=true;completed(j,root,"");return;

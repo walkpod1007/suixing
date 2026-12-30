@@ -86,6 +86,20 @@ final class WalkRouteTest {
     JSONObject card=new JSONObject(LiveFrame.preview("示範公園",grid(),35));
     check(card.getJSONArray("rows").getString(1).contains("35 公尺")&&card.getInt("pg")==0,"coarse precision visible without arrow");
     check(new JSONObject(LiveFrame.preview("示範公園",grid(),5)).getJSONArray("rows").getString(1).equals("路線已備妥"),"precise preview");
+    // Standalone turn micro-app receives accuracy/uncertainty explanations without fabricating an arrow (dir == "0").
+    NavStep locWait=WalkFix.turnStatus("LOCATING",7,0,false,"正在等候手機定位");
+    check(locWait!=null&&locWait.fields(false,5).getString("dir").equals("0")&&locWait.action.equals("正在定位")&&locWait.distance.contains("7 秒"),"locating status has zero direction");
+    NavStep locCoarse=WalkFix.turnStatus("LOCATING",9,38,false,"誤差約 38 公尺");
+    check(locCoarse.action.contains("38 公尺")&&locCoarse.distance.contains("9 秒")&&locCoarse.road.contains("核對起點"),"coarse locating reports meters and wait");
+    NavStep readyApprox=WalkFix.turnStatus("READY",0,36,true,"概略起點");
+    check(readyApprox.action.equals("概略路線")&&readyApprox.distance.contains("36 公尺"),"approximate ready status");
+    NavStep guideWeak=WalkFix.turnStatus("GUIDING",0,42,false,"定位誤差約 42 公尺");
+    check(guideWeak.fields(false,5).getString("dir").equals("0")&&guideWeak.distance.contains("42 公尺")&&guideWeak.action.equals("核對位置"),"guiding accuracy drop hides arrow and explains meters");
+    NavStep guideFast=WalkFix.turnStatus("GUIDING",0,12,false,"移動速度過快");
+    check(guideFast.action.equals("速度過快")&&guideFast.road.contains("駕駛"),"guiding speed guard status");
+    NavStep guideOff=WalkFix.turnStatus("GUIDING",0,10,false,"位置偏離路線");
+    check(guideOff.action.equals("偏離路線")&&guideOff.road.contains("路況"),"guiding off-route status");
+    check(WalkFix.turnStatus("IDLE",0,0,false,"")==null,"idle returns null");
     Tracker fresh=new Tracker(grid());
     fresh.fix(p(0,0),25.1,100);
     check(fresh.view==null&&fresh.poor&&fresh.percent()==0,"preview accuracy never supports walking");
