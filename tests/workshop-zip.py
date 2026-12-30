@@ -1,11 +1,11 @@
-"""Check three browser exports against the corresponding source trees."""
+"""Check the five browser exports against the corresponding source trees."""
 import json
 import sys
 import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-for name in ('field', 'caption', 'turn'):
+for name in ('field', 'caption', 'turn', 'translate', 'record'):
     archive = Path(sys.argv[1]) / (sys.argv[2] + '-' + name + '.zip')
     folder = root / 'glasses' / name
     paths = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}

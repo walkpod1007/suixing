@@ -62,8 +62,17 @@ try {
   Start-Sleep -Milliseconds 1350
   $landing=(Get-ToolTree).OuterXml
   Assert-Release ($landing.Contains('設定眼鏡連線') -and $landing.Contains('Gemini · Pixel') -and !$landing.Contains('眼鏡通道已接上')) 'does not claim an eyewear connection'
-  Assert-Release ($landing.Contains('放大閱讀') -and $landing.Contains('只投文字') -and $landing.Contains('問 Gemini')) 'both editors and the expanded reader are available offline'
-  Press-ToolButton '只投文字' 1
+  Assert-Release ($landing.Contains('放大閱讀') -and $landing.Contains('開始透明錄影') -and $landing.Contains('我的影片')) 'reader and film controls on the home screen'
+  # On a 420 dpi phone the voice controls fill the remainder of the first
+  # viewport. Check both tabs in their own viewport before switching editors.
+  $controls=$landing
+  for($i=0;$i -lt 2 -and !$controls.Contains('只投文字');$i++){
+    Invoke-AvdCommand @('shell','input','swipe','712','1820','708','968','360')|Out-Null
+    Start-Sleep -Milliseconds 520
+    $controls=(Get-ToolTree).OuterXml
+  }
+  Assert-Release ($controls.Contains('只投文字') -and $controls.Contains('問 Gemini')) 'both editors are available offline'
+  Press-ToolButton '只投文字'
   $sample='Snow01'+'NearTheStation'*19+'End99'
   # The text test only uses this signed package on the verified virtual device.
   $edit=(Get-ToolTree).SelectSingleNode("//node[@package='$package' and @resource-id='$package`:id/lens_composer' and @focused='true']")
