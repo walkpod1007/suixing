@@ -253,6 +253,7 @@ public final class LinkService extends Service implements AgentServer.Handler {
     out.println("Field daily status="+LensAccess.daily+" named="+LensAccess.named+" restored="+LensAccess.restored);
     out.println("Field restore "+LensAccess.surface);
     AgentServer reader=server;
+    out.println("Field timing "+(reader==null?"available=false":reader.timingReport()));
     out.println("Field reader asks="+readerAsks+" pages="+readerPages+" results="+readerResults+" route="+(reader==null?"off":reader.readerRoute)+" view="+(reader==null?"off":reader.readerView)+" ready="+(reader==null?0:reader.readyCount)+" parts="+(reader==null?0:reader.partCount)+" joined="+(reader==null?0:reader.joinedCount));
     WalkService walk=WalkService.active;
     out.println("Field walk keySet="+Vault.routesPresent(this)+" precise="+WalkService.precise(this)+" state="+WalkService.phase()+

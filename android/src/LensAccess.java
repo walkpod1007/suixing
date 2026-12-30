@@ -63,6 +63,7 @@ public final class LensAccess extends AccessibilityService {
   static final class Job {
     final Talk.Plan memory;
     final DayBook book;
+    AnswerTiming timing;
     final String question;
     final CountDownLatch done=new CountDownLatch(1);
     final long start=SystemClock.elapsedRealtime();
@@ -86,6 +87,7 @@ public final class LensAccess extends AccessibilityService {
   }
   static Job ask(Context c,Talk.Plan plan,String question,Talk.Stream stream,DayBook book){
     Job j=new Job(plan,question,book);
+    if(stream!=null)j.timing=AnswerTiming.of(stream.sink);
     LensAccess service=active;
     if(service==null){j.code="disabled";return j;}
     if(!unlocked(c)){j.code="locked";return j;}
@@ -656,7 +658,9 @@ public final class LensAccess extends AccessibilityService {
       if(send==null||generating(activeRoot)||!usable(draft)||!draft.refresh()||!usable(draft)||!value(draft).equals(j.sent))return;
       j.clicked=true;j.clickAt=SystemClock.elapsedRealtime();phase="sending";
       if(!click(j,send)){end(j,"not_sent","");return;}
-      j.submitted=true;submitted++;return;
+      j.submitted=true;submitted++;
+      if(j.timing!=null)j.timing.submitted();
+      return;
     }
     if(edit!=null&&!empty(edit)&&!value(edit).equals(j.sent)){end(j,"changed","");return;}
     Answer a=following(root,normal(j.sent),false);
@@ -690,6 +694,7 @@ public final class LensAccess extends AccessibilityService {
     }
     j.sawText=true;phase=a.rich?"rich_text":"reading";
     if(textMs==0)textMs=now-j.start;
+    if(j.timing!=null)j.timing.sourceText();
     j.preview=a.text;
     if(!a.text.equals(j.candidate)){j.candidate=a.text;j.stable=now;return;}
     long stable=now-j.stable;

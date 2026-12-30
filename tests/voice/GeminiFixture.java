@@ -213,6 +213,20 @@ public final class GeminiFixture extends Activity {
       label(footer,R.id.assistant_robin_message_content_actions_options_copy_content,"複製");
       return;
     }
+    if(q.endsWith("測試長句預覽。")){
+      ((View)send.getParent()).setVisibility(View.GONE);
+      TextView busy=label(panel,R.id.assistant_robin_stop_icon_button_compose,"停止生成回應");
+      String first="札幌位於日本北海道，";
+      answer.setText(first+"可以搭乘列車");
+      answer.postDelayed(()->answer.setText(first+"可以搭乘列車前往"),900);
+      answer.postDelayed(()->answer.setText(first+"可以搭乘列車前往附近"),1800);
+      answer.postDelayed(()->{
+        answer.setText(first+"可以搭乘列車前往附近車站。");
+        panel.removeView(busy);
+        label(content,R.id.assistant_robin_message_content_actions_options_copy_content,"複製");
+      },3600);
+      return;
+    }
     if(q.endsWith("測試影片標題。")){
       View holder=(View)send.getParent();holder.setVisibility(View.GONE);
       TextView busy=label(panel,R.id.assistant_robin_stop_icon_button_compose,"停止生成回應");

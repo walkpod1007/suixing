@@ -658,6 +658,11 @@ try{
       if($joined.info.EndsWith('d')){break}
     }
     $replayed=Send-VoicePiece finish 200351
+    $timing=@(Invoke-AvdCommand @('shell','dumpsys','activity','service',"$package/.LinkService") | Where-Object { $_.Trim().StartsWith('Field timing ') })
+    Assert-FieldTest ($timing.Count -eq 1 -and $timing[0].Trim() -match '^Field timing available=true lastPartToCommitMs=(\d+) workMs=(\d+) submitMs=(\d+) sourceTextMs=(\d+) previewMs=(\d+) spareWriteMs=(\d+) finishMs=(\d+) failed=false$') 'timing has numbers and status only'
+    $ms=@(1..7 | ForEach-Object { [long]$Matches[$_] })
+    Assert-FieldTest ($ms[0] -ge 3200 -and $ms[1] -le $ms[2] -and $ms[2] -le $ms[3] -and $ms[3] -le $ms[4] -and $ms[4] -le $ms[5] -and $ms[4] -le $ms[6]) 'last speech, send, Gemini text, preview, Spare write and completion stay on the same turn'
+    Write-Output $timing[0].Trim()
     Assert-FieldTest ($joined.r0 -match '同一個對話' -and $replayed.r0 -eq $joined.r0 -and ((Read-FieldGemini) -match 'opens=0 submitted=3 returned=3 continued=3')) 'a retry does not send a second question'
     $againPermit=Invoke-RestMethod -Uri "$newReader/ready/351" -Headers $rh -TimeoutSec 5
     Assert-FieldTest ($againPermit.allow -eq '351') 'automatic follow-up still works after joining pieces'
@@ -687,6 +692,23 @@ try{
     Assert-FieldTest ($previewSeen -and $gateBlocked) 'stable unpunctuated title visible before follow-up is allowed'
     Assert-FieldTest ($video.info.EndsWith('d') -and $video.r0 -eq '動物園的一天，示範頻道') 'no early completion while Gemini Stop is visible'
     Assert-FieldTest ((Invoke-RestMethod -Uri "$newReader/ready/365" -Headers $rh -TimeoutSec 5).allow -eq '365') 'hands-free input only after the Stop control vanishes'
+    $null=Send-VoicePiece part 367 '測試長句預覽。'
+    $null=Send-VoicePiece finish 100367
+    $clauseSeen=$false
+    $gateBlocked=$false
+    for($i=0;$i -lt 54;$i++){
+      Start-Sleep -Milliseconds 300
+      $clause=Invoke-RestMethod -Uri "$newReader/front/3670001" -Headers $rh -TimeoutSec 5
+      if($clause.info.EndsWith('l') -and $clause.r0 -eq '札幌位於日本北海道，' -and !$clauseSeen){
+        $clauseSeen=$true
+        $gateBlocked=(Invoke-RestMethod -Uri "$newReader/ready/367" -Headers $rh -TimeoutSec 5).allow -eq '0'
+      }
+      if($clause.info.EndsWith('d')){break}
+    }
+    Assert-FieldTest ($clauseSeen -and $gateBlocked) 'stable first clause precedes the period without activating dictation'
+    $joined=(0..4 | ForEach-Object { $clause.("r"+$_).Trim() }) -join ''
+    Assert-FieldTest ($clause.info.EndsWith('d') -and $joined -ceq '札幌位於日本北海道，可以搭乘列車前往附近車站。') 'the completed answer is not duplicated or clipped'
+    Assert-FieldTest ((Invoke-RestMethod -Uri "$newReader/ready/367" -Headers $rh -TimeoutSec 5).allow -eq '367') 'only the complete turn releases hands-free follow-up'
     $null=Invoke-FieldDemo '/new'
     Assert-FieldTest ((Invoke-FieldDemo '日本有下雪嗎？') -ceq '日本有些地區冬季會下雪。') 'the new question, not an older follow-up in the handoff, selects the reply'
     Assert-FieldTest ((Invoke-FieldDemo '我是說現在。') -match '同一個對話') 'follow-up after a new topic stays in the active conversation'

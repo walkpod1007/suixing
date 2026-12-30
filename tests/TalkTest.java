@@ -4,7 +4,45 @@ import java.util.*;
 import static com.dog3c.field.PhoneTest.check;
 
 final class TalkTest {
+  private static void timing()throws Exception{
+    java.util.concurrent.atomic.AtomicLong tick=new java.util.concurrent.atomic.AtomicLong(10_000_000_000L);
+    AnswerTiming t=new AnswerTiming(tick::get);
+    t.lastPart(tick.get()-9_400_000_000L);
+    tick.addAndGet(19_000_000);t.begin();
+    tick.addAndGet(405_000_000);t.submitted();
+    tick.addAndGet(80_000_000);t.sourceText();
+    tick.addAndGet(10_000_000);t.sourceText();t.submitted();
+    StringBuilder pixels=new StringBuilder();
+    ModelStream.Sink output=t.observe(pixels::append);
+    check(AnswerTiming.of(output)==t&&AnswerTiming.of(null)==null,"only a timed reader provides timestamps");
+    LensReader.Turn turn=new LensReader.Turn("27","合成測試原句",true);
+    String wait=AgentServer.flat(turn.view(0,true).toString(),"279999",true);
+    t.flushed("27",wait);
+    output.delta("測試第一句。");
+    turn.delta("測試第一句。");
+    String live=AgentServer.flat(turn.view(0,true).toString(),"270001",true);
+    t.flushed("28",live);
+    t.flushed("27",AgentServer.flat(turn.view(1,true).toString(),"270002",true));
+    t.flushed("27","invalid");
+    t.flushed("27",new org.json.JSONObject().put("info","00027000200020002n").toString());
+    check(t.report().contains("spareWriteMs=-1"),"no timing for wrong turn, question page, invalid frame or navigation");
+    tick.addAndGet(717_000_000);t.flushed("27",live);
+    tick.addAndGet(98_000_000);t.flushed("27",live);
+    output.delta("下一句。");
+    t.complete(false);
+    check(t.report().equals("lastPartToCommitMs=9400 workMs=19 submitMs=424 sourceTextMs=504 previewMs=514 spareWriteMs=1231 finishMs=1329 failed=false"),"first write and in-app timings are independent and contain no content");
+    check(pixels.toString().equals("測試第一句。下一句。"),"timing leaves unduplicated text alone");
+    AnswerTiming local=new AnswerTiming(tick::get);
+    tick.addAndGet(7_000_000);local.complete(false);
+    tick.addAndGet(10_000_000);turn.complete("完成。",false);
+    local.flushed("27",AgentServer.flat(turn.view(0,true).toString(),"270004",true));
+    check(local.report().contains("submitMs=-1 sourceTextMs=-1 previewMs=7 spareWriteMs=17 finishMs=7"),"local single reply has no Gemini submission");
+    AnswerTiming denied=new AnswerTiming(tick::get);
+    denied.complete(true);denied.flushed("27",live);
+    check(denied.report().contains("previewMs=-1 spareWriteMs=-1 finishMs=0 failed=true"),"no invented timings on failure");
+  }
   static void run()throws Exception{
+    timing();
     long now=1800000000000L;
     Talk.Pair first=new Talk.Pair(now-60000,"日本有下雪嗎？","日本冬天部分地區會下雪。",true);
     String correction="不是啦，我是說現在。";
@@ -98,6 +136,27 @@ final class TalkTest {
     check(output.equals(List.of("今天有雪。","氣溫約 3.5 度。")),"no replay or premature decimal split");
     live.finish("更新後的答案。");
     check(output.get(2).equals("\n更正　更新後的答案。"),"replace a revised answer explicitly");
+    output.clear();
+    Talk.Stream clause=new Talk.Stream(output::add,true);
+    String fact="札幌位於日本北海道，";
+    clause.observe(fact+"這一段話",100);
+    clause.observe(fact+"這一段話還沒",619);
+    check(output.isEmpty(),"a comma cannot bypass the native redraw guard");
+    clause.observe(fact+"這一段話還沒講完",620);
+    check(output.equals(List.of(fact)),"a stable first clause reaches the reader before the full stop");
+    clause.finish(fact+"這一段話還沒講完。");
+    check(output.equals(List.of(fact,"這一段話還沒講完。")),"finishing appends only the rest of the clause");
+    for(String unsafe:List.of("如果你要從臺北出發，請先告訴我","今日票價是一千二百，三十四元","正在整理札幌的資料，請稍候一下","某網站 https://example.test，請點選這裡","札幌，北海道首府","札幌位於日本北海道，短")){
+      output.clear();
+      Talk.Stream guarded=new Talk.Stream(output::add,true);
+      guarded.observe(unsafe,0);guarded.observe(unsafe,800);
+      check(output.isEmpty(),"no early split of a heading, conditional, loading message, link or short fragment");
+    }
+    output.clear();
+    Talk.Stream volatileLead=new Talk.Stream(output::add,true);
+    volatileLead.observe(fact+"這一段話",0);volatileLead.observe(fact,550);
+    volatileLead.observe("札幌位於另一個位置，這段已更新",610);
+    check(output.isEmpty(),"a disappearing tail or rewritten lead cancels the provisional clause");
     output.clear();
     Talk.Stream label=new Talk.Stream(output::add,true);
     label.observe("正在載入…",0);label.observe("正在載入…",3000);

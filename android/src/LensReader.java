@@ -10,6 +10,7 @@ final class LensReader {
   static final long LIFE=TimeUnit.MINUTES.toNanos(12);
   static final class Turn {
     final String id,prompt,day;
+    final AnswerTiming timing=new AnswerTiming();
     final long born=System.nanoTime();
     final long createdAt;
     final String spoken;
@@ -46,7 +47,7 @@ final class LensReader {
     synchronized void complete(String text,boolean error){
       this.text=text;answer=wrap(text,dense);
       if(answer.isEmpty()){error=true;this.text="請在 Pixel 查看本次回答。";answer=Collections.singletonList(this.text);}
-      live=null;state=error?"error":"done";
+      live=null;state=error?"error":"done";timing.complete(error);
     }
     synchronized boolean transientPrompt(){return transientPrompt;}
     // A prompt or live panel is explicitly marked by the local router. A

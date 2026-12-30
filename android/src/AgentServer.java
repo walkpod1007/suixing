@@ -88,6 +88,8 @@ final class AgentServer implements AutoCloseable {
   private volatile boolean closed;
   private volatile Page page;
   private volatile LensReader.Turn reading;
+  private volatile AnswerTiming lastTiming;
+  String timingReport(){AnswerTiming t=lastTiming;return t==null?"available=false":"available=true "+t.report();}
   private final Semaphore readerSlots=new Semaphore(2,true);
   // Diagnostics are enum-like constants only. No URL, key, body or transcript.
   volatile String readerRoute="none";
@@ -516,9 +518,14 @@ final class AgentServer implements AutoCloseable {
             if(!arg.matches("[1-9][0-9]{0,8}|1[0-9]{9}"))throw new Bad(400);
             String index=cursor(Integer.toString(Integer.parseInt(arg)%1000000000));
             if(index==null)throw new Bad(400);
-            if(front)writeLens(out,flat(readFront(index,apps.main(h.get("x-spare-app"))),arg,true));
-          else if(dense)writeLens(out,flat(readTalk(index,true),arg,true));
-          else json(out,200,flat(readTalk(index,false),arg,false));return;
+            if(front||dense){
+              LensReader.Turn owner=reading;
+              String raw=front?readFront(index,apps.main(h.get("x-spare-app"))):readTalk(index,true);
+              String reply=flat(raw,arg,true);
+              writeLens(out,reply);
+              if(owner!=null&&owner==reading&&owner.timing==lastTiming)owner.timing.flushed(owner.id,reply);
+            }else json(out,200,flat(readTalk(index,false),arg,false));
+            return;
           }
           if(path.startsWith("/v1/spare/app/talk/")||path.equals("/v1/spare/app/talk")){
             if(!apps.reader(h.get("x-spare-app")))throw new Bad(403);
@@ -817,6 +824,7 @@ final class AgentServer implements AutoCloseable {
       if(number<draft.parts.size())return draft.preview();
       if(number!=draft.parts.size())return draftError("收音不完整，請再試一次。");
       String phrase=draft.phrase;
+      long lastPart=draft.last;
       long selection=draft.translation;
       draft=null;
       // An utterance that was reserved for translation must never fall through
@@ -838,7 +846,7 @@ final class AgentServer implements AutoCloseable {
         lastJoinedTicket=0;readerView="notebook";
         return handler.pad("begin",id,0,"");
       }
-      String result=askTalk(new JSONObject().put("arg",key).put("app",app).put("text",phrase),true);
+      String result=askTalk(new JSONObject().put("arg",key).put("app",app).put("text",phrase),true,lastPart);
       if(reading!=null&&key.equals(reading.id)){
         lastJoinedTicket=token;if(number>1)joinedCount++;
       }
@@ -923,6 +931,9 @@ final class AgentServer implements AutoCloseable {
     return t.view(requested,dense).toString();
   }
   private synchronized String askTalk(JSONObject req,boolean dense)throws Exception{
+    return askTalk(req,dense,null);
+  }
+  private synchronized String askTalk(JSONObject req,boolean dense,Long lastPart)throws Exception{
     String id=req.optString("arg","");
     if(!id.matches("[1-9][0-9]{0,4}")||id.equals("99999")){
       readerRoute=id.isEmpty()?"voice_empty_id":id.startsWith("-")?"voice_negative":id.matches("[0-9]+")?"voice_digits":"voice_format";
@@ -940,6 +951,8 @@ final class AgentServer implements AutoCloseable {
     if(!readerSlots.tryAcquire())return LensReader.notice("error","已有一句追問，請等它回答。").toString();
     resetProjection();
     LensReader.Turn t=new LensReader.Turn(id,q,dense,handler.clockMillis());
+    if(lastPart!=null)t.timing.lastPart(lastPart);
+    lastTiming=t.timing;
     readerView="waiting";
     reading=t;handler.state("reader_ask");
     String first=t.view(0,dense).toString();
@@ -950,7 +963,8 @@ final class AgentServer implements AutoCloseable {
         if(!acquired||closed||!handler.readerUnlocked()||t.expired()){
           t.complete("這次沒有送出，請解鎖後再試。",true);return;
         }
-        Reply result=handler.readerTurn(req.getString("app"),q,t::delta);
+        t.timing.begin();
+        Reply result=handler.readerTurn(req.getString("app"),q,t.timing.observe(t::delta));
         t.complete(result);
         if(reading==t)handler.state("reader_answer");
       }catch(Exception interrupted){t.complete("這次沒有完成，請再說一次。",true);}

@@ -1,6 +1,6 @@
 # 隨行的製作與驗證
 
-[回到首頁](../README.md) · [使用自己的工坊帳號](workshop.md) · [安裝手冊](install.md)
+[回到首頁](../README.md) · [問答速度與預覽測試](answer-latency.md) · [使用自己的工坊帳號](workshop.md) · [安裝手冊](install.md)
 
 ## 怎麼組成第一版
 

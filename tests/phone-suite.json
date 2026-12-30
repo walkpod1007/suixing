@@ -3,6 +3,7 @@
   "sha256": "3EA61B2A06E31EDF1C91134FE9106B0EBB16628BE169F3DB75BC7A2B06B45796",
   "sources": [
     "android/src/AgentServer.java",
+    "android/src/AnswerTiming.java",
     "android/src/AlphaMovie.java",
     "android/src/AudioPipe.java",
     "android/src/CaptionWire.java",
@@ -30,6 +31,8 @@
     "tests/LensScenario.java",
     "tests/NativeSpeechTest.java",
     "tests/PhoneTest.java",
+    "tests/quick/QuickReply.java",
+    "tests/quick/QuickReplyTest.java",
     "tests/SoakServerFixture.java",
     "tests/TalkTest.java",
     "tests/WalkRouteTest.java",
