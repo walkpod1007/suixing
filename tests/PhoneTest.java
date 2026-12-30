@@ -1139,6 +1139,6 @@ public final class PhoneTest {
     check(text.equals("回答成功。")&&chunks.equals(Arrays.asList("回答","成功。")),"model stream");
     try{ModelStream.read(new ByteArrayInputStream(b(frames)),part->{});throw new AssertionError("truncated");}catch(EOFException ok){checks++;}
     try{ModelStream.read(new ByteArrayInputStream(b("data: {\"type\":\"error\"}\n\n")),part->{});throw new AssertionError("refusal");}catch(IOException ok){checks++;}
-    media();commands();spokenPlaces();panelTests();audioTests();navigation();WalkRouteTest.run();NativeSpeechTest.run();TalkTest.run();runServer();System.out.println(checks+" checks passed");
+    media();commands();spokenPlaces();panelTests();audioTests();navigation();WalkRouteTest.run();NativeSpeechTest.run();TalkTest.run();QuickReplyTest.run();runServer();System.out.println(checks+" checks passed");
   }
 }

@@ -117,6 +117,12 @@ final class Talk {
   // Native pages redraw during generation. Send only a stable, complete prefix
   // of a matched reply. Never stream intermediate fragments into the archive.
   static final class Stream {
+    // Give the wearer a useful first line even when a long Chinese sentence is
+    // still growing. Only plain prose qualifies. Keep the same redraw guard
+    // as a complete sentence, and never make a partial answer a finished turn.
+    private static final java.util.regex.Pattern LEAD=java.util.regex.Pattern.compile(
+      "^(?!(?:如果|要是|只要|雖|即使|假如|假設|除非|由於|因為|為了|正在|請稍|若|當|無論|不論|儘管|根據|針對))"+
+      "([\\p{IsHan}]{8,32}(?<![零一二三四五六七八九十百千萬億兩點])，)[\\p{IsHan}]{4}");
     final ModelStream.Sink sink;
     final boolean traditional;
     String emitted="",seen="",raw="",pending="";
@@ -129,6 +135,7 @@ final class Talk {
         raw=text;unchanged=now;
         String next=prose(text,traditional);
         if(!next.startsWith(pending))pending="";
+        if(pending.endsWith("，")&&!LEAD.matcher(next).find())pending="";
         seen=next;
       }
       if(!seen.startsWith(emitted)||seen.length()<=emitted.length())return;
@@ -138,6 +145,10 @@ final class Talk {
       for(int i=boundary;i<seen.length();i++){
         char c=seen.charAt(i);
         if(c!='…'&&(sentence(c)||c=='\n'||c=='.'&&i+1<seen.length()&&Character.isWhitespace(seen.charAt(i+1))))boundary=i+1;
+      }
+      if(boundary==0&&traditional){
+        java.util.regex.Matcher lead=LEAD.matcher(seen);
+        if(lead.find())boundary=lead.end(1);
       }
       if(boundary>emitted.length()){pending=seen.substring(0,boundary);since=now;}
       else if(now-unchanged>=2600&&!seen.endsWith("…")&&!seen.endsWith("...")){
