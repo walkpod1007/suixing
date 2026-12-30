@@ -91,15 +91,15 @@ final class TalkStore extends SQLiteOpenHelper {
     Collections.reverse(pairs);
     return new Snapshot(generation,new Talk.Plan(pairs,estimate(),question,pending(),now));
   }
-  // A phone-only answer must never appear on the glasses. Check the current part
-  // only, including if the most recent question was typed on the handset.
+  // A phone-only answer must never appear on the glasses. Check the current active
+  // 24-hour part only, including across local midnight.
   synchronized Talk.Pair lastGlasses(long now)throws Exception{
     prune(now);
     String sql="SELECT id,at,kind,units,iv,content FROM entries WHERE kind=1 AND at<=? AND id>(SELECT COALESCE(MAX(id),0) FROM entries WHERE kind<>1) ORDER BY id DESC LIMIT 16";
     try(Cursor c=getReadableDatabase().rawQuery(sql,new String[]{Long.toString(now)})){
-      Key key=null;String day=Talk.day(now);
+      Key key=null;
       while(c.moveToNext()){
-        if(!day.equals(Talk.day(c.getLong(1))))break;
+        if(!Talk.within24h(c.getLong(1),now))break;
         if(key==null)key=getKey(false);
         Talk.Pair p=read(c,key);
         if(p.glasses)return p;

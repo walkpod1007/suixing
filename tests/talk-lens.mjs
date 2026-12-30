@@ -291,6 +291,19 @@ if(field){
   speak(q,2,'札幌冬天');q.advance(pauseMs+800);
   assert.equal(q.calls.filter(c=>c.kind==='senddraft').length,1);
   q.api.ev_close();
+  // Verify configurable pauseSeconds (4s, 9s, 12s) encoded in ans = 1000 + pauseSec.
+  for(const sec of [4,9,12]){
+    const c=newChain();
+    const k=Number(c.last.arg)%100000;
+    c.advance(2200);
+    c.reply(frame('part',k,1,1,1000+sec,'我明天要去京都'));
+    c.advance(sec*1000-400);
+    assert.equal(c.last.kind,'voice',sec+'s pause window stays open before deadline');
+    assert(!c.calls.some(x=>x.kind==='senddraft'));
+    c.advance(1200);
+    assert.equal(c.calls.filter(x=>x.kind==='senddraft').length,1,sec+'s pause window commits cleanly after deadline');
+    c.api.ev_close();
+  }
 }
 // Run the real field state machine at its 200 ms timer resolution. The
 // dictation service can signal readiness late, and its final phrase may
@@ -380,6 +393,13 @@ for(const [lang,number,source,translated,next,answer] of [
   assert.equal(p.model.line1.text,translated);
   p.advance(1200);assert.equal(p.last.kind,'writepad');
   assert.equal(+p.last.arg,400100000+key);
+  if(field){
+    // Interpreter mode stays alive across > 60s ambient pauses and re-arms within ~1s after empty dictation.
+    p.reply({_err:'empty'});
+    p.advance(1000);assert.equal(p.last.kind,'writepad','fast 350ms+1s re-arm on silent interpreter gap');
+    p.advance(65000);p.reply({_err:'empty'});
+    p.advance(1000);assert.equal(p.api.panel,'b','interpreter survives 65s pause inside 120s window');
+  }
   p.reply(frame('book',key,1,6,number,next,answer,'','','● 請說　·　單擊結束'));
   assert.equal(p.model.line0.text,next);assert.equal(p.model.line1.text,answer);
   p.api.ev_click();p.advance(2400);assert.equal(p.last.kind,'closepad');
@@ -491,4 +511,54 @@ if(field){
   relay.api.ev_dblclick();relay.advance(2000);assert.equal(relay.calls.filter(c=>c.kind==='voice').length,1);
   relay.api.ev_close();
   console.log('Field 1.0 · clock, battery, projection, receipts, no remote mic or interruption');
+  // 1.1.0-beta.5: Fast-commit (1001) skips 6-12s pause for explicit navigation/recording/subtitle commands
+  {
+    const fast=newChain();
+    const fk=Number(fast.last.arg)%100000;
+    fast.advance(1400);
+    fast.reply(frame('part',fk,1,1,1001,'導航到台北車站'));
+    fast.advance(400);
+    assert.equal(fast.calls.filter(c=>c.kind==='senddraft').length,1,'1001 fast-commit sends command within <1s without opening anotherPart mic');
+    fast.reply(frame('wait',fk,1,1,2,'導航到台北車站'));
+    fast.advance(1200);
+    fast.reply(frame('navigation',0,0,4,0,'Google Maps','前往 台北車站','正在等候手機定位','正在定位 · 已等 0 秒','雙擊可說話'));
+    assert.equal(fast.api.panel,'n','immediately transitions from dialogue into navigation screen');
+    assert(!fast.model.divider.hidden&&!fast.model.shaft.hidden,'navigation left glyph pane and divider active');
+    // Double-click from navigation back to conversation -> jump to recording -> double-click back to conversation!
+    fast.api.ev_dblclick();fast.advance(1200);assert.equal(fast.last.kind,'voice');
+    const rk=Number(fast.last.arg)%100000;
+    fast.advance(1400);
+    fast.reply(frame('part',rk,1,1,1001,'跳錄音'));
+    fast.advance(400);
+    assert.equal(fast.last.kind,'senddraft');
+    fast.reply(frame('wait',rk,1,1,2,'跳錄音'));
+    fast.advance(1200);
+    fast.reply(frame('capture',777,1,6,0,'●  錄音中   00:02','Pixel 麥克風  ·  1 段','會議重點','','說「停止錄音」或單擊'));
+    assert.equal(fast.api.panel,'c','immediately transitions into recording screen');
+    fast.api.ev_dblclick();fast.advance(1200);
+    assert.equal(fast.last.kind,'voice','double-click on recording HUD opens voice command while Pixel keeps recording');
+    assert.equal(fast.api.panel,'');
+    fast.api.ev_close();
+  }
+  // 1.1.0-beta.5: Subtitle translation survives 240s (4-minute) hands-free silence inside 300s window
+  {
+    const sub=newChain();
+    const sk=Number(sub.last.arg)%100000;
+    sub.advance(1400);
+    sub.reply(frame('part',sk,1,1,1001,'字幕翻譯'));
+    sub.advance(400);
+    assert.equal(sub.last.kind,'senddraft');
+    sub.reply(frame('book',sk,0,6,1,'日英自動 → 繁中','請讓對方說話','每段結束後顯示翻譯','','● 請說　·　單擊結束'));
+    assert.equal(sub.api.panel,'b');
+    sub.advance(1200);assert.equal(sub.last.kind,'writepad');
+    sub.advance(240000);sub.reply({_err:'empty'});
+    sub.advance(1000);
+    assert.equal(sub.api.panel,'b','subtitle interpreter stays active across 4-minute silence');
+    assert.equal(sub.last.kind,'writepad','automatically re-arms microphone for next foreign utterance');
+    sub.reply(frame('book',sk,1,6,2,'Where is the exit?','出口在哪裡？','','','● 請說　·　單擊結束'));
+    assert.equal(sub.model.line0.text,'Where is the exit?');
+    assert.equal(sub.model.line1.text,'出口在哪裡？');
+    sub.api.ev_close();
+  }
+  console.log('Field 1.1.0-beta.5 · <1s fast-commit, dialogue <-> nav <-> recording <-> 5-min bilingual subtitles verified.');
 }

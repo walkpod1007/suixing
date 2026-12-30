@@ -206,13 +206,16 @@ fn tookPart() {
   if (len(info) != 18 || num(sub(info,0,5)) != voiceKey || count != pieces + 1 || count > 64) {
     fail("這句沒有送出", "請再雙擊重說"); return;
   }
+  var waitCode = num(sub(info,13,4));
+  if (waitCode >= 1003 && waitCode <= 1015) { pauseMs = (waitCode - 1000) * 1000; }
+  else { pauseMs = 6000; }
   pieces = count; mode = 2; stopSeq = 0; settle = 0; restarting = 0;
   heard = 0; gapUntil = 0; micNext = 0; seqno = 0;
   front(1); front(0);
   text(line0, data("r0")); text(line1, data("r1")); text(line2, data("r2"));
   text(line3, data("r3")); text(line4, data("r4"));
   show(track,0); show(meter,0); image(statebar,19); lit();
-  if (quick) { settle = now() + 200; return; }
+  if (quick || waitCode == 1001) { settle = max(due, now() + 200); image(statebar,12); return; }
   if (now() >= due) { anotherPart(); }
 }
 fn quiet(stop) {
@@ -317,6 +320,7 @@ fn liveFrame(s) {
   }
   if (s == "b") {
     ledger = key; savedCount = n; heard = 0; valid = now() + 41000; settle = 0;
+    if (num(sub(info,13,4)) > 0) { valid = now() + 300000; }
   } else {
     valid = started + min(2750, ttl * 1000);
     if (age < 0 || now() + 150 >= valid || (s == "n" && n > 10)) {
@@ -431,7 +435,7 @@ on open() {
 on dblclick() {
   if (!active) { return; }
   if (mode == 5) {
-    if (panel != "n") { return; }
+    if (panel != "n" && panel != "c") { return; }
     leaveLive();
   }
   if (mode == 2 && pieces && !settle && !heard) {
@@ -593,7 +597,7 @@ on data(seq) {
     if (mode == 5) {
       if (closing) { return; }
       if (panel == "b") {
-        if ((err == "empty" || err == "busy") && !heard) { due = now() + 1100; return; }
+        if ((err == "empty" || err == "busy" || err == "timeout") && !heard) { due = now() + 350; return; }
         stopPad(); fail("最後一段未確認","請在 Pixel 查看"); return;
       }
       valid = now(); retry += 1; return;

@@ -22,22 +22,25 @@ final class InterpretText {
     if(t.matches("(?:start|begin)(?:live)?(?:english|japanese)(?:translation|interpreter|captions)"))return t.contains("english")?"en":"ja";
     if(t.matches("(?:日文|日本語)(?:翻訳|通訳)(?:を)?開始"))return "ja";
     if(t.matches("(?:我要|我想)?(?:啟動|開啟|打開|開始|進入)?(?:收音|隨行|眼鏡)?(?:即時|實時|同步|連續|隨行)(?:收音|語音)?(?:翻譯|口譯|字幕)(?:模式)?"))return "default";
-    if(t.matches("(?:我要|我想)?(?:啟動|開啟|打開|開始|進入)?(?:眼鏡|收音|隨行)?(?:即時|實時|連續|同步)?(?:日文|日語|日本語|英文|英語)(?:即時|實時|連續|同步|語音)?(?:翻譯|口譯|字幕|翻中文|翻成中文|翻成繁中)(?:模式)?")||
+    if(t.matches("(?:我要|我想)?(?:跳(?:到)?|切(?:換)?(?:到)?|進入|啟動|開啟|打開|開始|聽取?)?(?:眼鏡|收音|隨行)?(?:即時|實時|連續|同步|雙語)?(?:日文|日語|日本語|英文|英語)(?:即時|實時|連續|同步|語音|雙語)?(?:翻譯|口譯|字幕|字幕翻譯|翻譯字幕|聽譯|翻中文|翻成中文|翻成繁中)(?:模式|畫面)?")||
       t.matches("(?:開始|開啟|打開|啟動)?(?:即時|連續|收音)(?:語音)?(?:翻譯|口譯)(?:日文|日語|日本語|英文|英語)")||
-      t.matches("(?:開始|開啟|打開)?[日英]翻中"))return t.contains("英")?"en":"ja";
+      t.matches("(?:聽|聽取)(?:日文|日語|日本語|英文|英語)(?:字幕)?")||
+      t.matches("(?:開始|開啟|打開|跳(?:到)?|切(?:換)?(?:到)?)?[日英]翻中"))return t.contains("英")?"en":"ja";
+    if(t.matches("(?:我要|我想)?(?:跳(?:到)?|切(?:換)?(?:到)?|進入)(?:即時|雙語|自動|字幕)?(?:翻譯|口譯|字幕)(?:模式|畫面)?|(?:我要|我想)?(?:開啟|開始|打開|啟動|進入)?(?:即時|連續|雙語|同步)?(?:字幕翻譯|翻譯字幕|雙語字幕|即時字幕|聽取翻譯|聽取字幕|聽取字幕翻譯|聽譯|同步口譯|同步翻譯)(?:模式|畫面)?|(?:翻譯|口譯|字幕翻譯|雙語字幕)(?:模式|畫面)"))return "auto";
     return "";
   }
   static boolean end(String raw){
     String t=Taiwan.spoken(raw).toLowerCase(Locale.ROOT).replaceAll("[\\s　。.!！?？,，、]","");
-    return t.matches("(?:隨行)?(?:結束|退出|關閉|停止)(?:自動|日英自動|即時|英文|日文|同步|連續|語音)?(?:翻譯|口譯|字幕)(?:模式)?|(?:stop|end)(?:live|auto)?(?:translation|interpreting)|(?:翻訳|通訳)(?:を)?(?:終了|停止)");
+    return t.matches("(?:隨行)?(?:結束|退出|關閉|停止)(?:自動|日英自動|即時|雙語|英文|日文|同步|連續|語音|字幕)?(?:翻譯|口譯|字幕|聽譯)(?:模式)?|(?:stop|end)(?:live|auto)?(?:translation|interpreting)|(?:翻訳|通訳)(?:を)?(?:終了|停止)");
   }
   static String switchTo(String raw){
     String s=Taiwan.spoken(raw).toLowerCase(Locale.ROOT).replaceAll("[\\s　。.!！?？,，、]","");
-    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:日英)?自動(?:翻譯)?|switchtoauto"))return "auto";
-    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:英文|英語)(?:翻譯)?|switchtoenglish"))return "en";
-    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:日文|日語)(?:翻譯)?|switchtojapanese"))return "ja";
+    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:日英)?自動(?:翻譯|字幕)?|switchtoauto"))return "auto";
+    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:英文|英語)(?:翻譯|字幕)?|switchtoenglish"))return "en";
+    if(s.matches("(?:隨行)?(?:切換到|切換成|切換|改成|換成)(?:日文|日語)(?:翻譯|字幕)?|switchtojapanese"))return "ja";
     return "";
   }
+  private static final String JA_KANJI="^(?:大丈夫|本当|東京駅|新宿駅|京都駅|大阪駅|札幌駅|渋谷駅|池袋駅|上野駅|品川駅|名古屋駅|博多駅|横浜駅|新幹線|成田空港|羽田空港|関西空港|空港|地下鉄|会議|会計|料金|切符|改札|改札口|乗換|番線|出発|到着|電車|禁煙|営業中|準備中|満席|空席|予約|無料|有料|税込|税抜|半額|割引|化粧室)[？！?！。! ]*$";
   static String check(String lang,String raw){
     if(!"ja".equals(lang)&&!"en".equals(lang))return "language";
     if(raw==null||raw.trim().isEmpty())return "empty";
@@ -51,7 +54,7 @@ final class InterpretText {
     }
     if("en".equals(lang)){
       if(latin<1||han>2||kana>0)return "wrong";
-    }else if(kana==0&&TravelTerms.match(lang,raw).isEmpty()&&!raw.matches("(?:大丈夫|本当|東京駅|新幹線|空港|会議|会計|料金|切符|改札口|出発|到着|電車)[？！?！。! ]*"))return "wrong";
+    }else if(kana==0&&TravelTerms.match(lang,raw).isEmpty()&&!raw.matches(JA_KANJI))return "wrong";
     return "";
   }
   static String hint(String issue,String lang){

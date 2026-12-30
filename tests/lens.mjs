@@ -63,7 +63,11 @@ for(let k=1;k<words.length;k++){
   assert(l.holds.length>=6&&l.holds.length<9);
   for(const h of l.holds)assert(h.mode===1&&h.seconds<=24);
   l.advance(1150);l.reply(route(0,'idle'));assert.equal(l.holds.at(-1).mode,0);
-  l.advance(1150);l.reply({...route(),turn:'請看手機',dir:'0'});only(l,0);assert.equal(l.cells.big.text,'請看手機');
+  l.advance(1150);l.reply({...route(),turn:'請看手機',dir:'0',road:''});only(l,0);assert.equal(l.cells.big.text,'請看手機');assert.equal(l.cells.roadline.text,'請確認步行指示');
+  l.advance(1150);l.reply({...route(),dist:'誤差約 38 公尺',turn:'核對位置',road:'定位改善後自動恢復',dir:'0'});only(l,0);
+  assert.equal(l.cells.label.text,'誤差約 38 公尺');assert.equal(l.cells.big.text,'核對位置');assert.equal(l.cells.roadline.text,'定位改善後自動恢復');
+  l.advance(1150);l.reply({...route(),turn:'',road:'',dir:'0'});only(l,0);
+  assert.equal(l.cells.big.text,'請看手機');assert.equal(l.cells.roadline.text,'請確認步行指示');
   l.close();assert.equal(l.holds.at(-1).mode,0);
   const older=build(m.ui,false);older.open();older.reply(route(3));older.close();assert.equal(older.holds.length,0);
 }

@@ -4,17 +4,17 @@
 
 ## 怎麼組成第一版
 
-1. **手機入口**　將 Spare io 的可用啟動器前端移植成 Android 的一列選單。繪圖和點擊透過 [launcher.c](../android/native/launcher.c) 與 [Launcher.java](../android/src/Launcher.java) 互通。主頁、文字投放、模型、紀錄及權限由 Android 控制。上游來源和限制見 [THIRD_PARTY.md](../THIRD_PARTY.md)。
+1. **手機入口**　將 Spare io 的可用啟動器前端移植成 Android 的一列選單。繪圖和點擊透過 [launcher.c](../android/native/launcher.c) 與 [Launcher.java](../android/src/Launcher.java) 互通。主頁、文字投放、模型、語音停頓秒數、紀錄及權限由 Android 控制。上游來源和限制見 [THIRD_PARTY.md](../THIRD_PARTY.md)。
 2. **眼鏡連線**　Spare 保留已配對裝置的控制權。[LinkService](../android/src/LinkService.java) 啟動只綁本機的 [AgentServer](../android/src/AgentServer.java)，依 [Spare Agent Protocol](https://spare.cool/io/agent/) 處理聊天、事件及眼鏡小程式請求。通行碼只在使用者的手機產生。[WorkshopApps](../android/src/WorkshopApps.java) 負責區分全螢幕、字幕、導航與舊版眼鏡入口。公用 APK 不預先授權任何私人工坊專案。
-3. **把文字帶回鏡片**　[Gemini](../android/src/Gemini.java) 和 [LensAccess](../android/src/LensAccess.java) 透過 Android 的可讀取文字介面找到編輯區與本輪新回答。選用 Gemini 時，手機必須解鎖並可讓該 App 出現在前景。遇到無法確認的對話、既有草稿或不明狀態時，應提示使用者確認，不自動改送付費模型。
-4. **接續上一句**　[Talk](../android/src/Talk.java) 規劃每日對話，優先復原專屬日期標題，並管理估算長度與交接。[TalkStore](../android/src/TalkStore.java) 保存最近七天的加密問答。交接使用仍有效的近期摘錄，並預留新回答的空間。依照估算切換對話，無法直接取得 Gemini 帳戶的 token 計量。
+3. **把文字帶回鏡片**　[Gemini](../android/src/Gemini.java) 和 [LensAccess](../android/src/LensAccess.java) 透過 Android 的可讀取文字介面找到編輯區與本輪新回答。選用 Gemini 時，手機必須解鎖並可讓該 App 出現在前景。遇到純圖卡元件、既有草稿、Workspace 外部操作確認或無法識別的對話狀態時，會回傳本機提示請使用者確認，絕不自動代按確認或改送付費模型。
+4. **接續上一句**　[Talk](../android/src/Talk.java) 以距上次問答 24 小時為界規劃對話，優先復原專屬日期標題，並管理估算長度與交接。[TalkStore](../android/src/TalkStore.java) 保存最近七天的加密問答。交接使用仍有效的近期摘錄，並預留新回答的空間。依照估算切換對話，無法直接取得 Gemini 帳戶的 token 計量。
 5. **鏡片畫面**　[隨行小程式](../glasses/field/main.ss) 在眼鏡上管理按鍵、聽寫、分頁和亮屏。[LensReader](../android/src/LensReader.java) 管理原句、回答與進度。五行正文採用一致的 18 像素配置，下方保留狀態與頁碼。答覆和導航有自己的頁面。手機投放的推送事件只帶頁面代號，由開啟的小程式再取內容。
-6. **本機功能**　[翻譯](../android/src/PocketTranslator.java) 使用本機 ONNX 推論和 OpenCC。眼鏡字幕定稿後按順序傳送。手機錄音使用 [CaptureService](../android/src/CaptureService.java) 和 Vosk。鏡片錄影由 [LensMovie](../android/src/LensMovie.java) 依已送出的頁面製作。步行路線由 [GoogleRoutes](../android/src/GoogleRoutes.java) 取得，手機再依定位更新目前的指示。
+6. **本機功能與 Google 服務分工**　[翻譯](../android/src/PocketTranslator.java) 使用本機 ONNX 推論和 OpenCC。眼鏡字幕與口譯定稿後按順序傳送，並與手機控制口令嚴格隔離。手機錄音使用 [CaptureService](../android/src/CaptureService.java) 和 Vosk。鏡片錄影由 [LensMovie](../android/src/LensMovie.java) 依已送出的頁面製作。步行路線由 [GoogleRoutes](../android/src/GoogleRoutes.java) 取得，手機再依定位更新目前的指示；行事曆、Gmail、Keep、提醒事項、搜尋與天氣問答則交由已登入的 Pixel 原生 Gemini App 處理。
 7. **做成別人能用的版本**　每個人以自己的工坊專案 ID、手機通行碼、Google 帳戶及選用的 API 金鑰設定。工坊未上架也能先用 Spare 內建語音框。網站提供不開麥克風的示範、按鍵練習和離線封裝工具。
 
 ## 本機編譯 APK
 
-目前提供 Windows x64 建置腳本，沒有 Gradle 專案。建議 PowerShell 7.4+、JDK 21、Android SDK Platform 35、Build Tools 35.0.1、NDK r30、Python 3.9+ 和 Pillow。使用 Node.js 24 執行額外的網站與鏡片測試。請安裝完整 NDK，包含 sysroot 標頭。
+目前提供 Windows x64 建置腳本，沒有 Gradle 專案。建議 PowerShell 7.4+、JDK 21、Android SDK Platform 35、Build Tools 35.0.1、NDK r30、Python 3.9+ 和 Pillow。使用 Node.js 執行額外的網站與鏡片測試。請安裝完整 NDK，包含 sysroot 標頭。
 
 1. 安裝 Android SDK/NDK 和 JDK，設定 `JAVA_HOME`、`ANDROID_HOME` 及 `ANDROID_NDK_HOME` 指向各自的安裝目錄。確認 PowerShell 可找到 `python`。
 2. 在專案根目錄執行下列命令，依實際的 SDK 位置調整路徑。
@@ -46,7 +46,7 @@ $Options = @{
 
 ## 可以重跑的測試
 
-若只要確認接手的版本是否可用，先在根目錄跑 `node tools/check-handoff.mjs`。這條指令只需 Node.js，會以兩個測試版本的合成紀錄重播鏡片邏輯，並掃過全螢幕六秒內的多種停頓。已備好 JDK 與快取的 org.json 時，執行 `node tools/check-handoff.mjs --phone /path/to/json.jar` 可額外驗證手機純 Java 邏輯、版面與傳輸。依 [phone-suite.json](../tests/phone-suite.json) 的版本和雜湊核對依賴。這些測試不會安裝 APK，也不會開啟 ADB。
+若只要確認接手的版本是否可用，先在根目錄跑 `node tools/check-handoff.mjs`。這條指令只需 Node.js，會以兩個測試版本的合成紀錄重播鏡片邏輯，並掃過全螢幕六秒內的多種停頓與可調停頓秒數。已備好 JDK 與快取的 org.json 時，執行 `node tools/check-handoff.mjs --phone /path/to/json.jar` 可額外驗證手機純 Java 邏輯、版面與傳輸。依 [phone-suite.json](../tests/phone-suite.json) 的版本和雜湊核對依賴。這些測試不會安裝 APK，也不會開啟 ADB。
 
 在上述 PowerShell 環境中執行。手機測試會抓取核對過校驗碼的測試用 JSON 套件。語音與網路回覆使用測試資料。翻譯詞表核對需要先建置 APK。
 
@@ -57,14 +57,27 @@ node tests/talk-lens.mjs --field
 node tests/talk-lens.mjs
 node tests/lens.mjs
 node tests/caption.mjs
+node tests/practice.mjs
 node tests/wire-interop.mjs $Jdk $Tmp
 node tests/lens-continuity.mjs --field tests/emulator/release-36.csv 720
 node tests/lens-continuity.mjs --field tests/emulator/beta-40.csv 720
 python tests/emulator/continuity-report.py tests/emulator/beta-40.csv --turns 720
 python tests/optics.py
+python tests/soak-report-test.py
 ```
 
 `release-36.csv` 和 `beta-40.csv` 分別是先前版本和 [beta.3](qa-beta3.md) 的模擬紀錄，只含輪次、情境代碼、計時、記憶體和狀態。這裡重播的是眼鏡程式的邏輯，無需網路、Gemini 帳號或實際錄音。光學測試核對已保存的模擬截圖，不能取代實際佩戴。
+
+### 實體手機非破壞式健檢與 4 小時續航觀測
+
+當實體 Pixel 9 以 USB 連接開發機並開啟 ADB 時，請勿執行模擬器專用的 `tests/emulator/run.ps1`。改用唯讀觀測腳本 [phone-soak.ps1](../tools/phone-soak.ps1)：
+
+```powershell
+pwsh ./tools/phone-soak.ps1 -AuditOnly
+pwsh ./tools/phone-soak.ps1 -Build -Install -DurationMinutes 240
+```
+
+腳本只驗證 `com.dog3c.field` 正式套件、無障礙與連線狀態，每 15 秒擷取 `LinkService` 數值計數器、記憶體 PSS 與電池溫度寫入工作樹外的 `%LOCALAPPDATA%\Suixing\soak-*`。中途可拔除 USB 戴著 RayNeo iO 到戶外實測步行定位與語音問答，接回後會自動繼續取樣並由 [soak-report.py](../tools/soak-report.py) 產生無個資 Markdown／JSON 驗收報告。
 
 ### 隔離 Android 模擬器
 
@@ -106,15 +119,15 @@ $Screens = Join-Path $Mock 'screens'
 
 完整回歸可另外加上 `-SlowCard` 試驗較慢的圖文回覆。測試涵蓋 Android 介面和本機處理，實際戶外發音、Spare 聽寫語言、系統限制與原生 Gemini 畫面仍需要用配對眼鏡驗收。
 
-### 首頁小框與全螢幕的差別
+### 首頁小框、全螢幕與韌體按鍵邊界
 
-[NativeSpeech](../android/src/NativeSpeech.java) 處理 [Spare Agent](https://spare.cool/io/agent/) 已經分好的句子。首頁小框的半句會先結束本輪 SSE，要求續聽 45 秒。用同一個 session 的新片段組句，只讓一般提問通過。舊版客戶端沒有 session 時，須由本次請求帶回相同的上一句才能接續。不要用延遲送出 SSE 的方式等使用者繼續說，麥克風要在回覆結束後才能重開。
+[NativeSpeech](../android/src/NativeSpeech.java) 處理 [Spare Agent](https://spare.cool/io/agent/) 已經分好的句子。首頁小框收到半句時會立刻回傳簡短「接著說。」並結束本輪 SSE（不再重複捲動半句原話），要求續聽 45 秒（寬鬆／長考模式為 60 秒），讓藍牙麥克風盡快重開。用同一個 session 的新片段組句並透過 `NativeSpeech.merge` 消除跨段重疊辨識，只讓一般提問通過。不要用延遲送出 SSE 的方式等使用者繼續說，麥克風要在回覆結束後才能重開。
 
-若 Spare 把開頭喚醒詞也交過來，使用 [Command.speechBody](../android/src/Command.java) 辨識長句口令。只有自動續聽且第二段完整重複前一個至少四字的未完開頭時才去重。手動長句保留重複字詞。
+若 Spare 把開頭喚醒詞也交過來，使用 [Command.speechBody](../android/src/Command.java) 辨識長句口令。手動「先聽我說」模式保留刻意重複的字詞；在手機把「語音停頓等待」設為 9 秒或 12 秒時，首頁小框也會對第一人稱背景陳述句自動暫存一輪等待問題下半句。
 
-[全螢幕 field](../glasses/field/main.ss) 走獨立的 part 和 commit 流程。每段保留 6 秒，收到新語音就取消倒數。空白收音回報只可在這段時間內重開一次，避免背景無限重試。舊 talk 和即時翻譯維持各自的節奏。
+[全螢幕 field](../glasses/field/main.ss) 走獨立的 part 和 commit 流程，依手機設定保留 4 / 6 / 9 / 12 秒（預設 6 秒，與舊版小程式標頭相容），收到新語音就取消倒數。空白收音回報只可在這段時間內於 350 毫秒後重開一次，避免背景無限重試；連續即時翻譯則享有 120 秒單段續聽視窗。依據 [SpareScript API 規範](../spare-io/API.md)，`keys` 權限只能在小程式已開啟於前景時接收單擊、雙擊與表冠事件；眼鏡首頁錶盤的雙擊與系統喚醒由韌體與 Spare 掌管，工坊觸發器亦不允許自動開啟麥克風，因此首頁喚醒仍透過 Spare 原生入口或 Pixel 本機 `Hello RayNeo` 待命進入。
 
-[WalkFix](../android/src/WalkFix.java) 只在當次步行期間使用手機的單調時鐘。預覽和行走各自檢查樣本，概略起點不能當作行走位置。無法取得位置時檢查 Field fixes 的來源數、收到及丟棄的筆數、估計誤差。Field phrases 只列出暫存、接續、逾時和取消次數。請勿把對話、地址或座標加入診斷輸出。
+[WalkFix](../android/src/WalkFix.java) 只在當次步行期間使用手機的單調時鐘。預覽和行走各自檢查樣本，概略起點不能當作行走位置。無法取得位置時檢查 Field fixes 的來源數、收到及丟棄的筆數、估計誤差；全螢幕 `field` 與新版獨立 `turn` 皆會顯示無箭頭的誤差與等待提示。Field phrases 只列出暫存、接續、逾時、取消次數與停頓秒數設定。請勿把對話、地址或座標加入診斷輸出。
 
 ### 核對連續追問與換日
 

@@ -22,8 +22,13 @@ public final class WalkActivity extends Activity {
   static volatile boolean emptyTarget;
   boolean visible,waiting;
   private long incoming;
+  private boolean incomingAuto;
   private static volatile long shownUntil;
   static boolean choosing(){return shownUntil>android.os.SystemClock.elapsedRealtime();}
+  static void armChoosing(boolean empty){
+    emptyTarget=empty;
+    shownUntil=android.os.SystemClock.elapsedRealtime()+120000L;
+  }
   WalkRoute previous;
   final Runnable update=this::draw;
   static Intent open(Context c,String target){
@@ -46,10 +51,12 @@ public final class WalkActivity extends Activity {
   void receive(Intent i){
     String target=i.getStringExtra(WalkService.DEST);
     incoming=i.getLongExtra(VoicePlan.EXTRA,0);
+    incomingAuto=i.getBooleanExtra(WalkService.AUTO_GUIDE,false);
     i.removeExtra(VoicePlan.EXTRA);
+    i.removeExtra(WalkService.AUTO_GUIDE);
     WalkService s=WalkService.active;
-    dest=s!=null?s.destination:target==null?"":Command.clip(Command.clean(target),180);
-    if(s==null)WalkService.lastMessage="";
+    dest=(s!=null&&incoming==0)?s.destination:target==null?"":Command.clip(Command.clean(target),180);
+    if(s==null||incoming!=0)WalkService.lastMessage="";
     if(address!=null)address.setText("");
     previous=null;
   }
@@ -89,7 +96,7 @@ public final class WalkActivity extends Activity {
     add(WARNING,14,SUB,false,9);
     TextView policy=add("使用條款與隱私說明",14,MINT,false,8);policy.setMinHeight(dp(40));
     policy.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("步行路線與精確位置")
-      .setMessage("按下規劃或用語音確認規劃後才會取得精確位置。起點、目的地或重算位置會交給 Google Maps Platform。路線和位置只留在當次行程記憶體。每次規劃會計入 Google Routes API 用量。確認開始後，手機會持續定位至停止、到達或逾時。\n\n眼鏡經 Spare 取得當下轉向、距離與簡短路名。關閉小程式只會關閉畫面，結束行程請按「停止步行導航」或對眼鏡說「結束導航」。如曾使用語音，Spare 的辨識服務也會處理語音。\n\nGoogle Maps 服務條款\nhttps://maps.google.com/help/terms_maps/\nGoogle 隱私權政策\nhttps://policies.google.com/privacy")
+      .setMessage("按下規劃或用語音啟動導航後才會取得精確位置。起點、目的地或重算位置會交給 Google Maps Platform。路線和位置只留在當次行程記憶體。每次規劃會計入 Google Routes API 用量。開始後，手機會持續定位至停止、到達或逾時。\n\n眼鏡經 Spare 取得當下轉向、距離與簡短路名。關閉小程式只會關閉畫面，結束行程請按「停止步行導航」或對眼鏡說「結束導航」。如曾使用語音，Spare 的辨識服務也會處理語音。\n\nGoogle Maps 服務條款\nhttps://maps.google.com/help/terms_maps/\nGoogle 隱私權政策\nhttps://policies.google.com/privacy")
       .setPositiveButton("知道了",null).show());
     steps=add("",15,INK,false,13);steps.setLineSpacing(dp(5),1);
   }
@@ -104,12 +111,12 @@ public final class WalkActivity extends Activity {
   }
   private void maybePlan(){
     if(incoming==0||!visible||!hasWindowFocus())return;
-    long id=incoming;incoming=0;
+    long id=incoming;boolean auto=incomingAuto;incoming=0;incomingAuto=false;
     if(!VoicePlan.matches(id,dest))return;
-    if(!LensAccess.unlocked(this)||!WalkService.precise(this)||waiting||WalkService.active!=null){
+    if(!LensAccess.unlocked(this)||!WalkService.precise(this)||waiting||(WalkService.active!=null&&!auto)){
       VoicePlan.failLaunch(id,"沒有開始定位，請解鎖手機並確認定位權限。");return;
     }
-    launch(id);
+    launch(id,auto);
   }
   @Override public void onPause(){
     shownUntil=0;
@@ -120,7 +127,7 @@ public final class WalkActivity extends Activity {
   void draw(){
     if(!visible||isDestroyed())return;
     WalkService s=WalkService.active;
-    if(s!=null){waiting=false;dest=s.destination;}
+    if(s!=null&&incoming==0){waiting=false;dest=s.destination;}
     boolean guiding=s!=null&&(s.state==WalkService.Phase.GUIDING||s.state==WalkService.Phase.ARRIVED);
     WalkRoute route=s==null?null:s.plan;
     WalkRoute.Tracker tracker=s==null?null:s.tracker;
@@ -141,7 +148,7 @@ public final class WalkActivity extends Activity {
     else if(tracker!=null)instruction.setText("剩餘約 "+NavStep.meters(Math.max(0,route.total-tracker.progress))+"   ·   "+(tracker.current+1)+" / "+route.steps.size()+" 段");
     else if(route!=null)instruction.setText(s.approximate()?"概略路線。開始步行後，誤差在 "+WalkFix.GUIDE_METERS+" 公尺內且符合路線才顯示箭頭。":"起步　"+route.steps.get(0).words);
     else if(s!=null)instruction.setText(s.state==WalkService.Phase.LOCATING?"優先等候精確位置。訊號較弱時，只顯示概略路線。":"規劃中，定位已暫停。");
-    else instruction.setText("按下規劃後會把起點和目的地傳給 Google。用眼鏡可直接說「導航到」加地點，等聽寫確認後再說「確認規劃」。");
+    else instruction.setText("在眼鏡對話可直接說「導航到台北車站」，鏡片會直接切換導航畫面並自動開始步行指引。");
     if(s!=null)shownUntil=0;
     screen.setText(MapLens.activeDisplay()?"●  鏡片頁已接上":"在眼鏡開啟「隨行」或「隨行導航」。");
     boolean ready=s!=null&&s.state==WalkService.Phase.READY;
@@ -181,19 +188,19 @@ public final class WalkActivity extends Activity {
     if(!WalkService.precise(this)){
       requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION},40);return;
     }
-    launch(0);
+    launch(0,false);
   }
-  private void launch(long id){
-    if(waiting||!visible||WalkService.active!=null)return;
+  private void launch(long id,boolean auto){
+    if(waiting||!visible||(WalkService.active!=null&&!auto))return;
     try{
-      waiting=true;WalkService.lastMessage="";draw();WalkService.begin(this,dest,id);
+      waiting=true;WalkService.lastMessage="";draw();WalkService.begin(this,dest,id,auto);
       primary.postDelayed(()->{if(waiting){waiting=false;draw();}},3500);
     }catch(RuntimeException e){waiting=false;WalkService.lastMessage="無法啟動定位，請檢查權限與目的地。";VoicePlan.failLaunch(id,WalkService.lastMessage);draw();}
   }
   @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] result){
     super.onRequestPermissionsResult(request,permissions,result);
     if(request==40){
-      if(WalkService.precise(this))primary.post(()->launch(0));
+      if(WalkService.precise(this))primary.post(()->launch(0,false));
       else{WalkService.lastMessage="未取得精確位置，沒有開始導航。";draw();}
     }
   }

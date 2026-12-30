@@ -34,7 +34,7 @@ def add(path):
         raise ValueError("Expected a regular file")
     entries[path.relative_to(ROOT).as_posix()]=path.read_bytes()
 
-for name in ("field","caption","turn","talk"):
+for name in ("field","translate","record","caption","turn","talk"):
     folder=ROOT/"glasses"/name
     manifest=json.loads((folder/"app.json").read_bytes())
     if manifest["id"]!="dev.fixture."+name:

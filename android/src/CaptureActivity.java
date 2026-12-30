@@ -76,12 +76,12 @@ public final class CaptureActivity extends Activity {
     page=column();page.setPadding(dp(20),dp(12),dp(20),dp(34));scroll.addView(page);setContentView(scroll);
     receive(getIntent());home();
   }
-  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);receive(i);home();}
+  @Override public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);detail=false;receive(i);home();}
   private void receive(Intent i){
     voiceTicket=i.getLongExtra(VoiceRecording.EXTRA,0);i.removeExtra(VoiceRecording.EXTRA);
     selected=i.getBooleanExtra("sound",true);fromVoice=i.getBooleanExtra("voice",false);
     if(fromVoice&&CaptureService.active()==null)CaptureService.invite();
-    if(voiceTicket!=0)main.post(this::acceptVoice);
+    if(voiceTicket!=0){detail=false;main.post(this::acceptVoice);}
   }
   private void acceptVoice(){
     if(voiceTicket==0||!visible||!hasWindowFocus()||detail||requestInFlight)return;
@@ -299,7 +299,7 @@ public final class CaptureActivity extends Activity {
   @Override public void onBackPressed(){back();}
   @Override public void onResume(){super.onResume();visible=true;Actions.visible=true;tick.run();acceptVoice();}
   @Override public void onPause(){
-    if(voiceTicket!=0){VoiceRecording.fail(voiceTicket,"手機已離開錄音頁，沒有開始。");voiceTicket=0;}
+    if(voiceTicket!=0&&CaptureService.active()==null){VoiceRecording.fail(voiceTicket,"手機已離開錄音頁，沒有開始。");voiceTicket=0;}
     visible=false;Actions.visible=false;main.removeCallbacks(tick);halt();super.onPause();
   }
   @Override public void onDestroy(){if(fromVoice)CaptureService.dismiss();generation++;jobs.shutdown();player.shutdown();super.onDestroy();}

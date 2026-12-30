@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const directory = fileURLToPath(new URL('../glasses/',import.meta.url));
 const bundle = {};
 const accepted = /^(?:app\.json|main\.ss|icon\.png|assets\/[a-z0-9_-]+\.png|scenarios\/[a-z0-9_-]+\.txt)$/i;
-for(const app of ['field','caption','turn']){
+for(const app of ['field','translate','record','turn','caption']){
   const folder=join(directory,app);
   const entries={};
   for(const file of readdirSync(folder,{recursive:true}).sort()){

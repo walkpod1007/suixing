@@ -277,9 +277,24 @@ function ev_data(seq) {
   var nextKind = num(data("dir"));
   var valid = min(20, num(data("ttl"))) * 1000 - elapsed;
   if (style == "route" && nextKind == 0 && valid >= 150) {
-    clearTurn("請看手機", "請確認步行指示");
+    var head = data("turn");
+    var note = data("road");
+    var eyebrow = data("dist");
+    if (head == "" || head == "請看手機") {
+      clearTurn("請看手機", "請確認步行指示");
+    } else {
+      if (len(head) > 18) { head = sub(head, 0, 18); }
+      if (len(note) > 27) { note = sub(note, 0, 27) + "…"; }
+      if (note == "") { note = "請確認步行指示"; }
+      clearTurn(head, note);
+      if (eyebrow != "") {
+        if (len(eyebrow) > 33) { eyebrow = sub(eyebrow, 0, 33); }
+        text(label, eyebrow);
+      }
+    }
     show(source, 1);
     lightOn();
+    timer(1, min(3500, valid), 0);
     return;
   }
   if ((style != "route" && style != "demo") || nextKind < 1 || nextKind > 10 || valid < 150 || data("turn") == "") {

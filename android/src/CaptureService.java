@@ -11,7 +11,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.json.JSONException;
 
-/** A recording starts only from CaptureActivity's visible confirmation button.
+/** A recording starts only from CaptureActivity's visible confirmation button
+ * or an explicitly opted-in, unlocked voice command.
  * The service owns a single microphone, never starts on boot and cannot be exported. */
 public final class CaptureService extends Service {
   static final String CHANNEL="field.recording";
@@ -44,6 +45,13 @@ public final class CaptureService extends Service {
     last="正在啟動…";
     a.startForegroundService(new Intent(a,CaptureService.class).setAction(BEGIN).putExtra("audio",save)
       .putExtra("continuous",save&&keepGoing).putExtra(VoiceRecording.EXTRA,ticket));
+  }
+  static void startFromVoice(Context c,boolean keepGoing,long ticket){
+    if(ticket==0||!VoiceRecording.valid(c,ticket)||!permission(c)||!LensAccess.unlocked(c)||current!=null||GlassPad.active()||Interpretation.active())
+      throw new IllegalStateException("voice not authorized");
+    last="正在啟動…";
+    c.startForegroundService(new Intent(c,CaptureService.class).setAction(BEGIN).putExtra("audio",true)
+      .putExtra("continuous",keepGoing).putExtra(VoiceRecording.EXTRA,ticket));
   }
   static void end(){CaptureService s=current;if(s!=null)s.requestStop();}
   static boolean end(int key){

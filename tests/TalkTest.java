@@ -14,20 +14,25 @@ final class TalkTest {
     check(!before.fresh()&&before.prompt(correction,true).equals(correction),"same Gemini conversation, submit only correction");
     Calendar clock=Calendar.getInstance();
     clock.clear();clock.set(2026,11,26,0,0,0);long midnight=clock.getTimeInMillis();
-    Talk.Pair yesterday=new Talk.Pair(midnight-500,"上一晚的問題","昨天的回答",true);
-    Talk.Plan today=new Talk.Plan(List.of(yesterday),123,correction,false,midnight+200);
-    check(today.fresh()&&today.newDay&&today.prompt(correction,true).contains(yesterday.answer),"first turn after local midnight includes handover");
+    Talk.Pair lateNight=new Talk.Pair(midnight-15*60*1000L,"睡前問明天高雄天氣","明天高雄晴朗，氣溫約 24 度。",true);
+    Talk.Plan afterMidnight=new Talk.Plan(List.of(lateNight),123,correction,false,midnight+2*60*60*1000L);
+    check(!afterMidnight.fresh()&&!afterMidnight.newDay&&afterMidnight.prompt(correction,true).equals(correction),"24-hour continuity keeps the same Gemini conversation across midnight");
+    Talk.Plan nextAfternoon=new Talk.Plan(List.of(lateNight),456,correction,false,lateNight.at+Talk.CONTINUITY_MS-1000L);
+    check(!nextAfternoon.fresh()&&!nextAfternoon.newDay&&nextAfternoon.prompt(correction,true).equals(correction),"exact <24h boundary still continues the same conversation");
+    Talk.Plan after24h=new Talk.Plan(List.of(lateNight),456,correction,false,lateNight.at+Talk.CONTINUITY_MS);
+    check(after24h.fresh()&&after24h.newDay&&after24h.prompt(correction,true).contains(lateNight.answer),"turn at >=24h opens a new daily thread with handover summary");
     Talk.Pair morning=new Talk.Pair(midnight+100,"今天的第一句","今天的第一次回答",true);
-    Talk.Plan evening=new Talk.Plan(List.of(yesterday,morning),1234,correction,false,midnight+20*60*60*1000L);
+    Talk.Plan evening=new Talk.Plan(List.of(lateNight,morning),1234,correction,false,midnight+20*60*60*1000L);
     check(!evening.newDay&&!evening.fresh()&&evening.prompt(correction,true).equals(correction),"same day after a long sleep reuses the original conversation");
     check(Talk.day(midnight-1).equals("2026-12-25")&&Talk.day(midnight).equals("2026-12-26"),"local date key");
-    check(Talk.title(today.day,1).equals("隨行 12/26")&&Talk.title(today.day,2).equals("隨行 12/26 · 2"),"one daily name with an explicit continuation suffix");
+    check(Talk.title(after24h.day,1).equals("隨行 12/26")&&Talk.title(after24h.day,2).equals("隨行 12/26 · 2"),"one daily name with an explicit continuation suffix");
     LensReader.Turn inProgress=new LensReader.Turn("92","剛剛的雪況呢？");
-    long tomorrow=System.currentTimeMillis()+36*60*60*1000L;
-    check(!inProgress.available("0",tomorrow),"opening a different day must not show a previous question");
-    check(inProgress.available("92",tomorrow),"a live request started before midnight can still show its answer");
-    // Change only this test JVM's date. Monotonic time and the lifetime of
-    // the active conversation stay unmodified.
+    long within24=inProgress.createdAt+10*60*60*1000L;
+    long tomorrow=inProgress.createdAt+36*60*60*1000L;
+    check(inProgress.available("0",within24),"opening within 24 hours across midnight keeps the active answer accessible");
+    check(!inProgress.available("0",tomorrow),"opening after 24 hours must not show a stale question");
+    check(inProgress.available("92",tomorrow),"a live request ticket still completes cleanly");
+    // Change only this test JVM's date. Monotonic time and 24-hour continuity stay intact.
     TimeZone originalZone=TimeZone.getDefault();
     try{
       TimeZone.setDefault(TimeZone.getTimeZone("GMT-12:00"));
@@ -36,7 +41,8 @@ final class TalkTest {
       TimeZone.setDefault(TimeZone.getTimeZone("GMT+14:00"));
       long nextDate=System.currentTimeMillis();
       check(!Talk.day(nextDate).equals(active.day),"test crosses a calendar date");
-      check(!active.available("0",nextDate),"opening from the home page keeps the previous day's answer private");
+      check(active.available("0",nextDate),"crossing midnight within 24 hours keeps the active reply readable on reopen");
+      check(!active.available("0",active.createdAt+Talk.CONTINUITY_MS),"after 24 hours reopen withholds the old reply");
       check(!active.allowNext("83"),"a pending answer cannot start listening");
       active.complete("冬天常下雪。",false);
       check(!active.allowNext("83"),"the final page must be read before the next question");

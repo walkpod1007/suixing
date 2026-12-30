@@ -29,6 +29,7 @@
     "tests/LensScenario.java",
     "tests/NativeSpeechTest.java",
     "tests/PhoneTest.java",
+    "tests/SoakServerFixture.java",
     "tests/TalkTest.java",
     "tests/WalkRouteTest.java",
     "tests/translation/TextModelTest.java",

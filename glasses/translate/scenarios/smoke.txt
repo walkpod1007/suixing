@@ -1,0 +1,5 @@
+connect 1
+open
+tick 400
+shot start
+close

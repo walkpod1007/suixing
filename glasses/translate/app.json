@@ -1,0 +1,152 @@
+{
+  "id": "dev.fixture.translate",
+  "name": "隨行翻譯",
+  "version_name": "1.0.0",
+  "version": 1,
+  "min_api": 4,
+  "data_version": 1,
+  "description": "點開即開始聽取日文、英文並顯示繁中雙語字幕。轉動表冠切換自動／日文／英文，單擊暫停或繼續，長按三秒退出。",
+  "permissions": [
+    "agent",
+    "microphone",
+    "screen",
+    "keys"
+  ],
+  "requests": [
+    {
+      "name": "startpad",
+      "kind": "agent",
+      "method": "POST",
+      "path": "interpret",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "writepad",
+      "kind": "agent",
+      "method": "POST",
+      "voice": true,
+      "path": "pad",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "closepad",
+      "kind": "agent",
+      "method": "POST",
+      "path": "seal",
+      "fields": {
+        "tag": "tag",
+        "info": "info",
+        "r0": "r0",
+        "r1": "r1",
+        "r2": "r2",
+        "r3": "r3",
+        "r4": "r4"
+      }
+    },
+    {
+      "name": "cancelmic",
+      "kind": "dictate"
+    }
+  ],
+  "ui": [
+    {
+      "id": "line0",
+      "type": "text",
+      "x": 14,
+      "y": 3,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 185,
+      "text": ""
+    },
+    {
+      "id": "line1",
+      "type": "text",
+      "x": 14,
+      "y": 36,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 255,
+      "text": ""
+    },
+    {
+      "id": "line2",
+      "type": "text",
+      "x": 14,
+      "y": 69,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "line3",
+      "type": "text",
+      "x": 14,
+      "y": 102,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 248,
+      "text": ""
+    },
+    {
+      "id": "line4",
+      "type": "text",
+      "x": 14,
+      "y": 135,
+      "w": 512,
+      "h": 33,
+      "size": 18,
+      "align": "left",
+      "bold": false,
+      "gray": 165,
+      "text": ""
+    },
+    {
+      "id": "track",
+      "type": "rect",
+      "x": 14,
+      "y": 181,
+      "w": 60,
+      "h": 2,
+      "gray": 68
+    },
+    {
+      "id": "meter",
+      "type": "rect",
+      "x": 14,
+      "y": 181,
+      "w": 18,
+      "h": 2,
+      "gray": 240
+    }
+  ]
+}

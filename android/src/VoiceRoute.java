@@ -38,6 +38,10 @@ final class VoiceRoute {
   }
   synchronized Command resolve(String source,String words,Command cmd,String visibleMode,boolean routes,
                                boolean active,boolean unlocked,long now){
+    return resolve(source,words,cmd,visibleMode,routes,active,unlocked,now,false);
+  }
+  synchronized Command resolve(String source,String words,Command cmd,String visibleMode,boolean routes,
+                               boolean active,boolean unlocked,long now,boolean direct){
     expire(now);
     if(!unlocked||!owner.equals(source)||active)clear();
     boolean naming=pending();
@@ -47,20 +51,39 @@ final class VoiceRoute {
     }
     if(cmd.kind==WALK_PLAN){
       if(!naming||target.isEmpty())return finish("還沒有待確認的地點。請說「導航到」加地點。");
-      Command next=new Command(walking?WALK_PLAN:ROUTE,target,mode);
+      Command next=new Command(walking?WALK_PLAN:ROUTE,target,direct&&walking?"direct":mode);
       boolean changed=mode.equals("walking")&&walking!=routes;
       clear();
       return changed?finish("路線設定已變更，請重新說目的地。"):next;
     }
     if(active){
+      if(direct&&unlocked){
+        if(cmd.kind==WALK_HOME)return new Command(WALK_START,"","resume");
+        if(cmd.kind==ROUTE){
+          if(cmd.value.length()>180)return finish("地點太長，請改說較短的地址。");
+          if(routes&&"walking".equals(cmd.option)){clear();return new Command(WALK_PLAN,Taiwan.spoken(cmd.value),"direct");}
+        }
+        if(cmd.kind==ASK&&routes){
+          Matcher midChange=CHANGE.matcher(raw);
+          if(midChange.find()){
+            String nextPlace=barePlace(raw.substring(midChange.end()));
+            if(!nextPlace.isEmpty()&&nextPlace.length()<=180&&!nextPlace.contains("\n")&&!question(raw)&&!words.trim().matches(".*[？?]$")){
+              clear();return new Command(WALK_PLAN,nextPlace,"direct");
+            }
+          }
+        }
+      }
       if(cmd.kind==WALK_HOME||cmd.kind==ROUTE)return finish("已有步行行程。請先說「結束導航」，再換目的地。");
       return cmd;
     }
     if(cmd.kind==WALK_HOME||cmd.kind==ROUTE){
       if(!unlocked)return finish("請先解鎖手機，再說一次目的地。");
       if(cmd.value.length()>180)return finish("地點太長，請改說較短的地址。");
+      if(direct&&cmd.kind==ROUTE&&routes&&"walking".equals(cmd.option)){
+        clear();return new Command(WALK_PLAN,Taiwan.spoken(cmd.value),"direct");
+      }
       // A direct, named Maps request keeps the existing launch behavior.
-      // A bare place given in reply always needs a separate confirmation.
+      // A bare place given in reply always needs a separate confirmation unless direct mode is active.
       if(!naming&&cmd.kind==ROUTE&&(!routes||!"walking".equals(cmd.option)))return cmd;
       return prompt(source,cmd.option,Taiwan.spoken(cmd.value),routes,now);
     }
@@ -82,6 +105,9 @@ final class VoiceRoute {
       clear();return finish("已離開導航。這句話沒有送出，請再問一次。");
     }
     if(place.isEmpty()||raw.matches(".*(?:記筆記|翻譯成|開啟錄音).*"))return prompt(source,travel,"",routes,now);
+    if(direct&&routes&&"walking".equals(travel)){
+      clear();return new Command(WALK_PLAN,place,"direct");
+    }
     return prompt(source,travel,place,routes,now);
   }
 }
