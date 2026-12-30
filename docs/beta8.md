@@ -31,7 +31,9 @@
 
 ### 已有 beta.7 的錄影
 
-[在 LIFE-OS 預覽](https://dev.life-os.work/pub/chatgpt-gallery/suixing-lens-alpha-b8-8t8s2ougxngc4wf3/)，或下載 [transparent.html](../web/transparent.html) 到電腦，使用桌面版 Chrome 或 Edge 開啟。GitHub 檔案頁右上角的 Download raw file 可下載獨立 HTML。選擇未剪輯的黑底或綠幕 MP4，再按「匯出透明 MOV」。可先用「套入實景」挑選本機照片或影片預覽合成。背景只用於預覽，轉換不需網路。LIFE-OS 展示環境限制下載，請用單檔版匯出。
+**在 Android 直接轉檔**　安裝獨立的[隨行透明綠字](../overlay/README.md)，原本的隨行保留。在「我的影片」找到影片，沒有「分享影片」時先按「存到手機相簿」。選「分享影片 → 隨行透明綠字 → 轉成透明綠字」，檢查預覽後選「存到手機相簿」或「另存檔案」。也可以直接在工具內按「選擇 MP4」。工具只讀選取的影片，無須網路、麥克風或整個相簿權限。
+
+**在電腦轉檔**　[在 LIFE-OS 預覽](https://dev.life-os.work/pub/chatgpt-gallery/suixing-lens-alpha-b8-8t8s2ougxngc4wf3/)，或下載 [transparent.html](../web/transparent.html) 到電腦，使用桌面版 Chrome 或 Edge 開啟。GitHub 檔案頁右上角的 Download raw file 可下載獨立 HTML。選擇未剪輯的黑底或綠幕 MP4，再按「匯出透明 MOV」。可先用「套入實景」挑選本機照片或影片預覽合成。背景只用於預覽，轉換不需網路。LIFE-OS 展示環境限制下載，請用單檔版匯出。
 
 支援隨行原始無聲 H.264 MP4（1088 × 448）和透明 PNG MOV。上限 240 MB、20 分鐘。轉檔會去掉編碼邊界，近似還原單色筆畫，壓縮可能影響細節。黑底綠字較接近原來的字重。通訊軟體或剪輯器另行壓縮過的檔案可能無法讀取。
 
@@ -42,6 +44,7 @@
 | 測試 | 驗證內容 |
 | --- | --- |
 | `tests/emulator/run.ps1 -InterpreterOnly` | 模擬字幕分段回傳，實跑 Android 本機模型。四句日文和三句英文，含停止、鎖屏與跨語言切換。首頁錄影只應有七筆雙語畫面 |
+| [overlay/tests/share.ps1](../overlay/tests/share.ps1) 和 [check.py](../overlay/tests/check.py) | 從 beta.7 兩種內建示範走 Android 分享選單，在獨立工具預覽、儲存、檢查時間軸與透明綠字 |
 | `tests/emulator/run.ps1 -GreenOnly` | 首頁取消、開始與停止，透明重播、相簿與手動匯出逐位元組比對，兩個 MP4 模式與空錄影 |
 | `python tests/emulator/check-green.py <Screens>` | 以 PyAV、NumPy 解碼兩批檔案，核對真實透明通道、純綠字、柔邊、尺寸與時間軸。兩個目錄分別執行 |
 | `FIELD_CAPTION_FIXTURE=<Screens>/subtitle-frames.json node tests/caption.mjs` | 讓真實的眼鏡腳本處理 Android 回傳的七筆測試結果。PowerShell 請先用 `$env:FIELD_CAPTION_FIXTURE` 設定路徑 |

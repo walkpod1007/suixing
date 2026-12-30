@@ -26,7 +26,7 @@
 
 ## 功能和必要條件
 
-此分支為 **1.1.0-beta.8（45）開發版**，接續 [beta.7（44）](https://github.com/walkpod1007/suixing/pull/6)。首頁錄影保留透明背景和綠色字形。若手機仍是 beta.7，先用[離線轉檔頁](web/transparent.html)處理原有 MP4。上方下載按鈕仍連到公開版 1.0.1。[兩版差異、字幕設定與實測範圍](docs/beta8.md) · [聲控口令](docs/install.md#用聲音操作隨行)
+此分支為 **1.1.0-beta.8（45）開發版**，接續 [beta.7（44）](https://github.com/walkpod1007/suixing/pull/6)。首頁錄影保留透明背景和綠色字形。若手機仍是 beta.7，可以把原有 MP4 分享給 Android 的[隨行透明綠字](overlay/README.md)，或用電腦開啟[離線轉檔頁](web/transparent.html)。上方下載按鈕仍連到公開版 1.0.1。[兩版差異、字幕設定與實測範圍](docs/beta8.md) · [聲控口令](docs/install.md#用聲音操作隨行)
 
 | 想做什麼 | 怎麼用 | 需要什麼 |
 | --- | --- | --- |

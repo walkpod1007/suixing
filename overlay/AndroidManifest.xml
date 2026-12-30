@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dog3c.lensalpha"
+  android:versionCode="1" android:versionName="1.0.0">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
+  <!-- No permissions. The sender or the system picker grants one content URI. -->
+  <application android:label="隨行透明綠字" android:icon="@drawable/overlay_icon"
+    android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false"
+    android:theme="@android:style/Theme.Material.NoActionBar">
+    <activity android:name=".ExportActivity" android:exported="true" android:excludeFromRecents="true"
+      android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="video/mp4"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
