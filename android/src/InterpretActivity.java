@@ -35,7 +35,7 @@ public final class InterpretActivity extends FieldPage {
     jp.setId(R.id.language_ja);en.setId(R.id.language_en);
     mode=line(group,"",15,WHITE,false,13);
     model=line(group,"",14,DIM,false,9);
-    alternate=action(group,"接收即時字幕",GREEN,BASE,this::captionPrompt);
+    alternate=action(group,"連續字幕　·　眼鏡收音",GREEN,BASE,this::captionPrompt);
     alternate.setId(R.id.caption_start);
     prepare=action(group,"下一句直接翻譯",BUTTON,GREEN,this::prepareNext);
     prepare.setId(R.id.direct_next);
@@ -81,12 +81,22 @@ public final class InterpretActivity extends FieldPage {
   }
   private void captionPrompt(){
     if(Interpretation.active())return;
-    new android.app.AlertDialog.Builder(this).setTitle("眼鏡"+InterpretText.name(lang)+"字幕 → 繁中")
-      .setMessage("請先取得說話者同意。\n\n1．確認眼鏡已裝「隨行字幕」。\n2．到 Spare 即時字幕選「字幕」，原語言選"+InterpretText.name(lang)+"，字幕引擎選「本機識別」，再按開始。\n3．打開眼鏡「隨行字幕」，雙擊串接。\n\n定稿後先顯示原文，再逐段傳回手機，譯文可能晚幾秒。每句最多收到最後 63 位元組。最長 30 分鐘，兩分鐘無字幕或鎖定就停止接收。Spare 仍需另行停止。")
+    if(lang.equals("auto")){
+      new android.app.AlertDialog.Builder(this).setTitle("對方說哪一種語言？")
+        .setItems(new CharSequence[]{"日文 → 繁中","英文 → 繁中"},(d,i)->captionConsent(i==0?"ja":"en"))
+        .setNegativeButton("取消",null).show();
+      return;
+    }
+    captionConsent(lang);
+  }
+  private void captionConsent(String source){
+    if(!visible||Interpretation.active())return;
+    new android.app.AlertDialog.Builder(this).setTitle("連續字幕　·　"+InterpretText.name(source)+" → 繁中")
+      .setMessage("請先取得說話者同意。隨行只接收文字，不開手機麥克風。\n\n1．按「同意接收」，保持 Pixel 解鎖。\n2．在 Spare 的「即時字幕」選「字幕」、"+InterpretText.name(source)+"及「本機識別」，按「開始」。\n3．在眼鏡開啟「隨行字幕」。看到雙擊提示時再雙擊一次。\n\n眼鏡收音。原文定稿後先顯示，繁中譯文會持續接上。每句最多收到最後 63 位元組，長句可能延遲或截短。最長 30 分鐘，兩分鐘無字幕或鎖定就停止接收。Spare 收音須另行停止。")
       .setNegativeButton("取消",null).setPositiveButton("同意接收",(d,w)->{
         if(!visible)return;
         if(Interpretation.prepared())Interpretation.cancelPrepared();
-        if(!Interpretation.allowCaptions(this,lang)){explain("請啟動眼鏡連線，並先結束其他工作。");return;}
+        if(!Interpretation.allowCaptions(this,source)){explain("請啟動眼鏡連線，並先結束其他工作。");return;}
         token++;typed.setText("");refresh();scroller.post(()->scroller.smoothScrollTo(0,0));
       }).show();
   }
@@ -107,12 +117,13 @@ public final class InterpretActivity extends FieldPage {
     prepare.setVisibility(live?View.GONE:View.VISIBLE);
     prepare.setText(next?"取消下一句直譯":"下一句直接翻譯");
     prepare.setTextColor(GREEN);prepare.setBackground(shape(BUTTON,14));
-    mode.setText(next?"打開眼鏡「隨行」，雙擊等「請說」再說"+label+"，免說啟動口令。鎖屏會取消。":Interpretation.captions()?(Interpretation.linked()?"已接上「隨行字幕」。定稿後先顯示原文，譯文可能晚幾秒。請保持 Pixel 解鎖。":"在 Spare 開始"+label+"原文字幕，再到眼鏡打開「隨行字幕」，雙擊串接。"):Interpretation.active()?"單擊表冠結束。要換語言，說「切換到"+(lang.equals("ja")?"英文":"日文")+"」。":
-      "說「開始自動翻譯」，用「隨行」逐段聽寫。要連續收音可選日文或英文，使用「隨行字幕」。");
-    if(lang.equals("auto")&&!next)mode.setText("依聽寫原文逐句辨識日文或英文，離線翻成繁中。"+(live?"說「停止翻譯」結束。":"在眼鏡說「開始自動翻譯」。原文辨識仍由 Spare 負責。"));
+    mode.setText(next?"打開眼鏡「隨行」，雙擊等「請說」再說"+label+"，免說啟動口令。鎖屏會取消。":Interpretation.captions()?(Interpretation.linked()?"已接上「隨行字幕」。上方是原文，下方是繁中。請保持 Pixel 解鎖。結束後也請在 Spare 停止收音。":"在 Spare 開始"+label+"本機字幕，再到眼鏡打開「隨行字幕」。"):Interpretation.active()?"單擊表冠結束。要換語言，說「切換到"+(lang.equals("ja")?"英文":"日文")+"」。":
+      "聽對方說話請選「連續字幕」。眼鏡持續收音，先顯示"+label+"原文，再顯示繁中譯文。");
+    if(lang.equals("auto")&&!next)mode.setText(live?"依聽寫原文逐句辨識日文或英文。說「停止翻譯」結束。":
+        "聽對方說話請選「連續字幕」，再指定日文或英文。日英自動適用於「隨行」的逐段聽寫。");
     if(Interpretation.nativeActive()&&!lang.equals("auto"))mode.setText("原生助手翻譯中。說「切換成自動翻譯」或「停止翻譯」。");
     if(signal==-1)mode.setText("尚未收到聽寫原文。若鏡片一直在聽，請停止聽寫，改在 Spare 即時字幕檢查原語言。");
-    if(signal==-2)mode.setText("還沒收到眼鏡確認。請開啟「隨行字幕」並雙擊。若只有「隨行」，請先安裝字幕小程式。");
+    if(signal==-2)mode.setText("還沒收到眼鏡確認。請開啟「隨行字幕」，若提示重試就雙擊。若只有「隨行」，請先安裝字幕小程式。");
     if(signal==-3)mode.setText("還沒收到第一句原文。請看 Spare 的即時字幕是否已開始，原語言是否為"+label+"。");
     if(signal>0)mode.setText("這一句已收到 "+signal+" 段，收齊再翻譯。");
     TextView selected=lang.equals("ja")?jp:lang.equals("en")?en:auto;
@@ -120,7 +131,7 @@ public final class InterpretActivity extends FieldPage {
       item.setBackground(shape(item==selected?GREEN:BUTTON,14));item.setTextColor(item==selected?BASE:GREEN);item.setSelected(item==selected);
     }
     stop.setVisibility(Interpretation.active()?View.VISIBLE:View.GONE);
-    alternate.setVisibility(live||lang.equals("auto")?View.GONE:View.VISIBLE);
+    alternate.setVisibility(live||next?View.GONE:View.VISIBLE);
     stop.setText(Interpretation.captions()?"停止接收字幕":"結束即時翻譯");
     entry.setVisibility(live||next?View.GONE:View.VISIBLE);
     example.setVisibility(live||next?View.GONE:View.VISIBLE);

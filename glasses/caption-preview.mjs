@@ -15,7 +15,7 @@ export function make(units='utf8'){
     if(units==='raw'&&bytes.length===1&&bytes[0]>=128)return String.fromCharCode(0xdc00+bytes[0]);
     return bytes.toString().replace(/\uFFFD+$/u,'');
   };
-  const a={str:String,len,sub,num:s=>parseInt(s,10)||0,now:()=>t,
+  const a={str:String,len,sub,num:s=>parseInt(s,10)||0,now:()=>t,sys:k=>0,
     has:k=>k==='screen',rand:n=>26440,connected:()=>net,screen:(on,seconds)=>holds.push({on,seconds}),
     timer:(_,ms)=>{tick=ms!==0},exit:()=>{},text:(id,v)=>{rows[id]=v},
     request:(what,arg)=>{
@@ -38,7 +38,7 @@ export function make(units='utf8'){
       }while(!a.completes);
       return packets;
     },
-    calls,rows,holds,begin:()=>a.ev_dblclick(),stop:()=>a.ev_click(),close:()=>a.ev_close(),offline:()=>net=0,
+    calls,rows,holds,begin:()=>a.ev_dblclick(),stop:()=>a.ev_click(),close:()=>a.ev_close(),offline:()=>net=0,remove:()=>a.ev_sys('worn'),
     wait(ms){for(let i=0;i<ms;i+=200){t+=200;if(tick)a.ev_timer(0)}},
     answer(p,seq=calls.length){data=p;a.ev_data(seq)},
     push(n,cap,tr=''){data={n:String(n),cap,tr};a.ev_data(0)}
@@ -77,7 +77,7 @@ export function sampleCaptions(){
     if(ja&&n===1)snap(p,'日文定稿','原文到達就先顯示');
     p.wait(1400);
     const info='99999'+String(n).padStart(4,'0')+'0006'+(ja?'0001':'0002')+'b';
-    p.answer({tag:confirmPieces(p),info,r0:raw,r1:translation,r2:'',r3:'',r4:'原文字幕　·　單擊結束'});
+    p.answer({tag:confirmPieces(p),info,r0:raw,r1:'',r2:translation,r3:'',r4:'● '+(ja?'日文':'英文')+' → 繁中　·　單擊結束'});
     snap(p,ja?(n===1?'日文翻成繁中':'下一句自動更新'):'英文翻成繁中',ja?(n===1?'譯文補在原文下面':'不用再按表冠'):'需先停止上一輪，兩邊都改英文');
   }
   example(x,1,true,'すみません、東京駅はどこですか？','請問東京車站在哪裡？');

@@ -41,7 +41,7 @@ public final class TestEndpoint extends ContentProvider {
       if(method.equals("movie_reset")){
         if(!("com.dog3c."+"fielddemo").equals(getContext().getPackageName()))throw new SecurityException();
         for(java.io.File f:LensFilm.history(getContext()))LensFilm.remove(getContext(),f);
-        Assistant.prefs(getContext()).edit().remove("movie.green.albumNotice.v1").commit();
+        Assistant.prefs(getContext()).edit().remove("movie.green.albumNotice.v1").remove("movie.alpha.albumNotice.v1").commit();
       }
       b.putString("value",LensFilm.busy?"busy":LensFilm.active()?"record_"+LensFilm.size():"idle_"+LensFilm.history(getContext()).size());return b;
     }

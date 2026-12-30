@@ -8,6 +8,12 @@ var after = 0;
 var until = 0;
 var keep = 0;
 var next = "";
+var second = "";
+var tail = "";
+var latest = "";
+var translated = "";
+var more = "";
+var fixed = 0;
 var sent = "";
 var previous = "";
 var began = 0;
@@ -584,6 +590,24 @@ fn splitPacket(s) {
 fn page(a,b,c,d,e) {
   text(row0,a); text(row1,b); text(row2,c); text(row3,d); text(row4,e);
 }
+// A caption is already limited by Spare to 63 UTF-8 bytes. Split long
+// English at a space, never through a multibyte glyph.
+fn showSource(s) {
+  var cut = 39;
+  if (len(s) > 40) {
+    while (cut >= 24 && sub(s,cut,1) != " ") { cut -= 1; }
+    if (cut >= 24) {
+      text(row0,sub(s,0,cut)); text(row1,sub(s,cut+1,63)); return;
+    }
+  }
+  text(row0,s); text(row1,"");
+}
+fn pending() {
+  showSource(latest); text(row2,translated); text(row3,more);
+  if (missed) { text(row4,"語速較快　·　部分原文已略過"); }
+  else if (translated != "") { text(row4,"翻譯中　·　下方為前句譯文"); }
+  else { text(row4,"翻譯中　·　單擊結束"); }
+}
 fn light() {
   if (has("screen") && now() >= keep) {
     screen(1,22); keep = now() + 10000;
@@ -592,6 +616,7 @@ fn light() {
 fn clearState() {
   japanese = 0; position = 0; piece = 0; outgoing = ""; completes = 0;
   ticket = 0; job = 0; next = ""; sent = ""; previous = "";
+  second = ""; tail = ""; latest = ""; translated = ""; more = ""; fixed = 0;
   check = 0; ping = 0; proof = ""; title = ""; waiting = 0;
   missed = 0; state = 0; after = 0; began = 0; last = 0;
 }
@@ -623,7 +648,8 @@ on open() {
   symbols = sub("月Q",1,1) == "Q"; narrow = len("月") == 1;
   clearState(); active = 1; keep = 0; cancelling = 0;
   timer(0,200,1); light(); until = now() + 20000;
-  page("隨行字幕","Pixel 選「接收即時字幕」","在 Spare 開始原文字幕","雙擊串接　·　單擊停止","原生字幕須另行關閉");
+  // Probe for the phone's explicit consent only. No audio is started here.
+  begin();
 }
 on dblclick() { begin(); }
 on click() { stop(); }
@@ -662,7 +688,10 @@ on timer(id) {
     }
     return;
   }
-  if (sent == "") { sent = next; next = ""; position = 0; piece = 0; }
+  if (sent == "") {
+    sent = next; next = second; second = tail; tail = "";
+    position = 0; piece = 0;
+  }
   outgoing = splitPacket(sent);
   if (outgoing == "") { finish("字幕格式不符","請先嘗試短句"); return; }
   job = request(interpret,outgoing); after = now() + 1050; until = now() + 12000;
@@ -674,11 +703,14 @@ on data(seq) {
     if ((state != 1 && state != 2) || data("cap") == "" || data("n") == "") { return; }
     if (previous != "" && num(data("n")) <= num(previous)) { return; }
     previous = data("n"); last = now();
-    if (next != "") { missed = 1; }
-    next = data("cap"); waiting = 0;
-    // Render every new final immediately. A delayed result for the previous
-    // sentence must never replace it with the wrong translation.
-    page(next,"","","","翻譯中　·　單擊結束");
+    latest = data("cap"); waiting = 0;
+    // Never cancel an in-flight packet. Three waiting finals absorb short
+    // bursts. Under sustained overload preserve the newest three and signal it.
+    if (next == "") { next = latest; }
+    else if (second == "") { second = latest; }
+    else if (tail == "") { tail = latest; }
+    else { next = second; second = tail; tail = latest; missed = 1; }
+    pending();
     return;
   }
   if (check && seq == check) {
@@ -687,11 +719,12 @@ on data(seq) {
     if (data("_err") == "perm") { finish("缺少連線權限","請檢查 Spare 權限"); return; }
     if (data("_err") != "") { finish("Pixel 未連上","請確認已更新隨行"); return; }
     if (data("allow") != proof || (data("lang") != "en" && data("lang") != "ja")) {
-      finish("手機未開放字幕","Pixel 選「接收即時字幕」"); return;
+      finish("手機未開放字幕","Pixel 請先同意接收字幕"); return;
     }
     if (data("pack") != "2") { finish("請更新隨行","需要新版字幕接收"); return; }
     if (state == 2 && japanese != (data("lang") == "ja")) { finish("語言已變更","雙擊重新串接"); return; }
     japanese = data("lang") == "ja";
+    fixed = data("lanes") == "2";
     if (data("lang") == "en") { title = "英文 → 繁中"; } else { title = "日文 → 繁中"; }
     after = now() + 1050; ping = now() + 5500;
     if (state == 3) { page(title,"正在串接原文","","","單擊結束串接"); }
@@ -723,18 +756,32 @@ on data(seq) {
       finish("字幕分段未收到","雙擊重新串接"); return;
     }
     piece += 1;
-    if (next == "") { text(row4,"正在傳送原文　·　單擊結束"); }
+    if (next == "" && translated == "") { text(row4,"正在傳送原文　·　單擊結束"); }
     return;
   }
-  sent = "";
   if (flag != "b" || sub(info,0,5) != "99999") { finish("畫面已過期","請再試一次"); return; }
+  translated = data("r2"); more = data("r3");
+  if (!fixed && data("r1") != "" && (data("r2") == "" || data("r0") == sent)) {
+    // Older phones used a variable-height source. Keep a one-line source
+    // separate from its translation during the next transfer too.
+    translated = data("r1"); more = data("r2");
+  }
+  sent = "";
   ping = now() + 5500;
   if (next != "") {
-    // Keep the latest source first, and label the older bilingual pair.
-    page(next,data("r0"),data("r1"),data("r2"),"首行新原文　·　下方為前句"); return;
+    pending(); return;
   }
-  page(data("r0"),data("r1"),data("r2"),data("r3"),data("r4"));
+  if (!fixed && data("r1") != "" && data("r2") == "") {
+    page(data("r0"),"",translated,"",data("r4"));
+  } else { page(data("r0"),data("r1"),data("r2"),data("r3"),data("r4")); }
   if (missed) { text(row4,"語速較快　·　顯示最新句"); missed = 0; }
+}
+on sys(name) {
+  if (active && ((name == "folded" && sys("folded") == 1) || (name == "worn" && sys("worn") == 0))) {
+    stop(); page("已停止接收","Spare 收音請另行停止","","","雙擊重新串接");
+    if (keep && has("screen")) { screen(0,0); }
+    keep = 0;
+  }
 }
 on close() {
   if ((state == 1 || state == 2) && connected()) { request(subtitles,"stop"); }

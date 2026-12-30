@@ -1,6 +1,6 @@
-# 隨行 1.1.0-beta.7（44）
+# 隨行 1.1.0-beta.8（45）
 
-本分支以 [PR #5](https://github.com/walkpod1007/suixing/pull/5) 的 93e2acb 為起點。Android 版本以 [AndroidManifest.xml](android/AndroidManifest.xml) 為準。公開安裝包請看 [Releases](https://github.com/walkpod1007/suixing/releases)。
+本分支以 [beta.7 的 PR #6](https://github.com/walkpod1007/suixing/pull/6) 為起點。版本見 [AndroidManifest.xml](android/AndroidManifest.xml)。請先看 [beta.8 的設定、實戴缺口與更新條件](docs/beta8.md)，公開安裝包另見 [Releases](https://github.com/walkpod1007/suixing/releases)。
 
 ## 從哪裡開始
 
@@ -9,7 +9,7 @@
 - 說「導航到台北車站」可進入 [Google 步行指引](android/src/WalkService.java)。確認定位新鮮且估計誤差不超過 25 公尺才顯示方向，請留意實際路況。
 - [隨行翻譯](glasses/translate)和[隨行錄音](glasses/record)是新增的獨立入口。使用者需自行建置、授權並填入自己的小程式 ID。開啟錄音入口可直接啟動手機收音，請先取得在場者同意。
 - 「字幕翻譯」使用分段聽寫。[隨行字幕](glasses/caption)另用 Spare 即時字幕訂閱，搭配手機主動同意接收，定稿後傳譯。這兩個入口需分開實測。
-- 此版內建無聲綠幕和黑底 MP4。只有隨行送出的文字與箭頭會進入錄影。
+- 首頁預設錄透明綠字 MOV。我的影片仍可選黑底和綠幕 MP4，舊版 MP4 可用 [本機轉檔工具](web/transparent.html)。三種格式都只重建隨行送出的內容。
 
 ## 驗證
 

@@ -39,19 +39,49 @@ for(const trigger of ['denied','stale','permission','timer','locked']){
   p.answer({allow:p.calls.at(-1).arg,lang:'en',pack:'2'});p.wait(1500);assert.match(p.rows.row1,/還沒收到原文/);
 }
 const x=make();
-x.push(0,'尚未授權');x.wait(600);assert.equal(x.calls.length,0);
+x.push(0,'尚未授權');x.wait(600);assert.deepEqual(x.calls.map(c=>c.what),['probe']);
+assert.ok(!Object.values(x.rows).includes('尚未授權'),'no subtitle or subscription before Pixel consent');
 ready(x);x.answer({st:'on'});x.push(0,'東京駅はどこですか？');assert.equal(x.rows.row0,'東京駅はどこですか？');x.wait(1600);
 assert.equal(x.calls[2].arg,'a東京駅');
 x.answer({tag:confirmPieces(x),info:'99999000100060001b',r0:'東京駅はどこですか？',r1:'東京車站在哪裡？'});
-assert.equal(x.rows.row1,'東京車站在哪裡？');
+assert.equal(x.rows.row2,'東京車站在哪裡？','legacy phone result moved into target lane');
 x.push(0,'東京駅はどこですか？','不應採用的譯文');x.wait(1400);assert.equal(x.calls.length,4);
-x.push(1,'朝');x.wait(400);x.push(2,'晝');x.push(3,'晚');
+x.push(1,'朝');assert.equal(x.rows.row2,'東京車站在哪裡？');x.wait(400);x.push(2,'晝');x.push(3,'晚');
 x.answer({tag:'A朝',info:'99999000200060001b',r0:'朝',r1:'早上'});
-assert.equal(x.rows.row0,'晚');assert.equal(x.rows.row1,'朝');assert.equal(x.rows.row2,'早上');assert.match(x.rows.row4,/前句/);x.wait(2100);assert.equal(x.calls.at(-1).arg,'A晚');
-x.answer({tag:'A晚',info:'99999000300060001b',r0:'晚',r1:'晚上'});assert.match(x.rows.row4,/語速/);
+assert.equal(x.rows.row0,'晚');assert.equal(x.rows.row1,'');assert.equal(x.rows.row2,'早上');assert.match(x.rows.row4,/前句/);
+x.wait(1300);assert.equal(x.calls.at(-1).arg,'A晝');
+x.answer({tag:'A晝',info:'99999000300060001b',r0:'晝',r1:'中午'});
+assert.equal(x.rows.row0,'晚');assert.equal(x.rows.row2,'中午');assert.match(x.rows.row4,/前句/);
+x.wait(1300);assert.equal(x.calls.at(-1).arg,'A晚');
+x.answer({tag:'A晚',info:'99999000400060001b',r0:'晚',r1:'晚上'});assert.equal(x.rows.row2,'晚上');
 x.stop();x.wait(1200);assert.equal(x.calls.at(-1).what,'endlink');
 x.push(4,'未授權');x.wait(2000);assert.equal(x.calls.at(-1).arg,'stop');
 x.close();assert(!Object.values(x.rows).some(Boolean));assert.equal(x.holds.at(-1).on,0);
+// No button after opening. A burst keeps the latest source visible and
+// labels delayed targets. Partial transfers cannot replace the latest source.
+{
+  const y=make();assert.equal(y.calls.length,1);
+  y.answer({allow:y.calls[0].arg,lang:'ja',pack:'2',lanes:'2'});y.wait(1300);
+  y.answer({st:'on'});y.push(0,'春');y.wait(1200);
+  for(const [i,v] of ['初','夏','秋','冬'].entries())y.push(i+1,v);
+  assert.equal(y.rows.row0,'冬');assert.match(y.rows.row4,/略過/);
+  let n=0;
+  for(const v of ['春','夏','秋','冬']){
+    n++;const c=y.calls.at(-1);assert.equal(c.arg,'A'+v);
+    y.answer({tag:c.arg,info:'99999000'+n+'00060001b',r0:v,r1:'原文',r2:v+'天',r3:'譯文',r4:'持續收音'});
+    assert.equal(y.rows.row0,'冬');assert.equal(y.rows.row2,v+'天');assert.equal(y.rows.row3,'譯文');
+    assert.match(y.rows.row4,/語速/);y.wait(1200);
+  }
+  y.remove();y.push(5,'已摘下');assert.equal(y.holds.at(-1).on,0);
+  assert.ok(!Object.values(y.rows).some(v=>/已摘下|冬天/.test(v)));
+  y.wait(1400);assert.equal(y.calls.at(-1).what,'endlink');y.close();
+}
+{
+  const x=make();ready(x,'en');x.answer({st:'on'});
+  const s='Could you please tell me when the next train leaves?';
+  x.push(1,s);assert.equal(x.rows.row0+' '+x.rows.row1,s);
+  x.push(1,'late');x.push(0,'old');assert.equal(x.rows.row0+' '+x.rows.row1,s);x.close();
+}
 for(const c of ['unavailable','idle','invalid','disconnect','late','unarmed','lock','timeout','close']){
   const s=make();
   if(c==='unavailable'){s.begin();s.answer({_err:'kind'});assert.match(s.rows.row0,/未連上/);continue}

@@ -18,10 +18,11 @@ final class Interpretation {
       String line=issue.isEmpty()?result:InterpretText.hint(issue,lang);
       List<String> to=LensReader.subtitles(line);
       List<String> from=LensReader.subtitles(spoken);
-      int src=to.size()>2?1:Math.min(2,Math.max(1,from.size()));
-      String[] rows=new String[]{"","","","","● 請說　·　單擊結束"};
-      fit(rows,0,src,from);
-      fit(rows,src,4-src,to);
+      // Fixed lanes. The glasses can replace the source while the previous
+      // translation remains legible, even if its source took two rows.
+      String[] rows=new String[]{"","","","","● "+InterpretText.name(lang)+" → 繁中　·　單擊結束"};
+      fit(rows,0,2,from);
+      fit(rows,2,2,to);
       return rows;
     }
     private static void fit(String[] rows,int first,int limit,List<String> list){
@@ -55,7 +56,7 @@ final class Interpretation {
       return frame=LiveFrame.packet("book",key,order,6,"en".equals(lang.equals("auto")?detected:lang)?2:1,rows);
     }
     String waiting()throws JSONException{
-      return frame(InterpretText.name(lang)+" → 繁中","請讓對方說話","每段結束後顯示翻譯","原音不存到隨行","● 請說　·　單擊結束");
+      return frame(InterpretText.name(lang)+" → 繁中","請讓對方說話","","","● 眼鏡收音　·　單擊結束");
     }
   }
   private static final Deque<Pair> pairs=new ArrayDeque<>();
@@ -128,7 +129,10 @@ final class Interpretation {
     if(!unlocked)cancelPrepared();
     long now=SystemClock.elapsedRealtime();
     Run p=current;
-    if(p!=null&&(!unlocked||now-p.last>IDLE_LIMIT_MS||now-p.start>=7200000L))stop();
+    if(p!=null){
+      boolean captions=p.key==CAPTIONS;
+      if(!unlocked||now-p.last>=(captions?120000L:IDLE_LIMIT_MS)||now-p.start>=(captions?1800000L:7200000L))stop();
+    }
     if(!pairs.isEmpty()&&(!unlocked||current==null&&now>=eraseAt))clear();
   }
   static synchronized String begin(Context c,int key,String choice)throws JSONException{
@@ -167,7 +171,7 @@ final class Interpretation {
     return input(c,"pad",key,0,source);
   }
   static synchronized boolean allowCaptions(Context c,String lang){
-    if(!LinkService.running()||!LensAccess.unlocked(c)||active()||prepared()||GlassPad.active()||
+    if(!LinkService.running()||!LensAccess.unlocked(c)||active()||prepared()||GlassPad.active()||LinkService.busy||
         CaptureService.active()!=null||MapLens.navigating()||!("ja".equals(lang)||"en".equals(lang)))return false;
     clear();current=new Run(CAPTIONS,lang);lastIssue="none";PocketTranslator.warm(c,lang);
     LinkService.refreshUI();return true;
@@ -184,7 +188,7 @@ final class Interpretation {
       catch(IllegalArgumentException outOfOrder){
         subtitleRejects++;return LiveFrame.closed("字幕傳輸不完整","雙擊重新串接");
       }
-      subtitlePackets++;
+      subtitlePackets++;current.last=current.checkedAt;
       if(value.isEmpty())return LiveFrame.packet("segment",CAPTIONS,current.wire.count(),0,0,"");
       order=current.order+1;
     }
@@ -261,7 +265,7 @@ final class Interpretation {
       lastIssue=output.ok()?"none":output.issue;
       String[] screen=value.screen();
       if(key==CAPTIONS)screen[4]=source.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>=60?
-        "字幕可能僅有句尾　·　單擊結束":"原文字幕　·　單擊結束";
+        "可能僅有句尾　·　單擊結束":"● "+InterpretText.name(lang)+" → 繁中　·　單擊結束";
       return p.frame(screen);
     }
   }

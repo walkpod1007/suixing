@@ -57,6 +57,19 @@ var standby = 0;
 var minute = -1;
 var relay = 0;
 var away = 0;
+var bilingual = 0;
+// A partial is already limited by Spare to 63 UTF-8 bytes. Split long
+// English at a space, never through a multibyte glyph.
+fn showSource(s) {
+  var cut = 39;
+  if (len(s) > 40) {
+    while (cut >= 24 && sub(s,cut,1) != " ") { cut -= 1; }
+    if (cut >= 24) {
+      text(line0,sub(s,0,cut)); text(line1,sub(s,cut+1,63)); return;
+    }
+  }
+  text(line0,s); text(line1,"");
+}
 
 
 fn lit() {
@@ -297,6 +310,7 @@ fn inset(v) {
 }
 fn leaveLive() {
   if (panel == "n") { glyph(-1); inset(0); }
+  bilingual = 0;
   panel = ""; seqno = 0; valid = 0; closing = 0; swapped = 0;
   settle = 0; heard = 0; retry = 0;
   gray(line0,248); gray(line1,248); gray(line2,248); gray(line3,248); gray(line4,248);
@@ -320,7 +334,8 @@ fn liveFrame(s) {
   }
   if (s == "b") {
     ledger = key; savedCount = n; heard = 0; valid = now() + 41000; settle = 0;
-    if (num(sub(info,13,4)) > 0) { valid = now() + 300000; }
+    bilingual = num(sub(info,13,4)) > 0;
+    if (bilingual) { valid = now() + 300000; }
   } else {
     valid = started + min(2750, ttl * 1000);
     if (age < 0 || now() + 150 >= valid || (s == "n" && n > 10)) {
@@ -337,6 +352,9 @@ fn liveFrame(s) {
   mode = 5; panel = s; confirm = 0; reading = 0; retry = 0; keepText = 0;
   if (s == "n") { glyph(n); }
   saveBody(); showBody(); lit();
+  if (bilingual) {
+    gray(line0,190); gray(line1,190); gray(line2,255); gray(line3,255);
+  }
 }
 fn liveClick() {
   if (panel == "n") {
@@ -374,7 +392,8 @@ fn liveTick() {
   if (panel == "b") {
     ticket = 400000000 + (savedCount + 1) * 100000 + ledger;
     seqno = request(writepad,str(ticket));
-    text(line4,"● 請說　·　單擊結束");
+    if (bilingual) { text(line4,"● 眼鏡收音　·　單擊結束"); }
+    else { text(line4,"● 請說　·　單擊結束"); }
   } else {
     marker = marker % 200000000 + 1; ticket = marker * 4 + swapped * 2;
     if (panel == "c") { ticket += 1; }
@@ -560,8 +579,17 @@ on data(seq) {
       }
       return;
     }
-    if (panel == "b" && !closing && data("st") == "rec" && data("tx") != "") {
-      heard = 1; text(line4,"● 正在聽　·　單擊結束");
+    if (panel == "b" && seqno && !closing && !away && data("st") == "rec" && data("tx") != "") {
+      heard = 1;
+      if (bilingual) {
+        showSource(data("tx")); lit();
+        if (savedCount == 0 && saved1 == "請讓對方說話") {
+          text(line2,""); text(line3,""); text(line4,"● 正在聽　·　單擊結束");
+        } else if (saved2 != "") { text(line4,"● 收音中　·　下方為前句譯文"); }
+        else if (saved1 != "" && savedCount > 0) {
+          text(line2,saved1); text(line4,"● 收音中　·　下方為前句譯文");
+        } else { text(line4,"● 正在聽　·　單擊結束"); }
+      } else { text(line4,"● 正在聽　·　單擊結束"); }
     }
     // Allow the microphone to open. Repeated empty callbacks cannot prolong a turn.
     if (mode == 2 && seqno && pieces && !settle && !heard && gapUntil && !gapReady && data("st") == "rec" && data("tx") == "") {
@@ -597,7 +625,11 @@ on data(seq) {
     if (mode == 5) {
       if (closing) { return; }
       if (panel == "b") {
-        if ((err == "empty" || err == "busy" || err == "timeout") && !heard) { due = now() + 350; return; }
+        if ((err == "empty" || err == "busy" || err == "timeout") && !heard) { due = max(due,now() + 350); return; }
+        if (bilingual && err == "empty") {
+          heard = 0; showBody(); text(line4,"本句未辨識　·　繼續收音");
+          due = max(due,now() + 350); return;
+        }
         stopPad(); fail("最後一段未確認","請在 Pixel 查看"); return;
       }
       valid = now(); retry += 1; return;

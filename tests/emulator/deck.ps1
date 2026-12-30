@@ -18,8 +18,9 @@ function Invoke-DeckFilm([bool]$Start){
     Start-Sleep -Milliseconds 600
     Start-FieldDemo
     Start-ToolUI '4'
-    Press-ToolButton '鏡片錄影    ·    預覽與匯出 MP4' 2
+    Press-ToolButton '鏡片錄影    ·    MOV 與 MP4' 2
     if($Start){
+      Press-ToolButton '黑底綠字'
       Press-ToolButton '開始鏡片錄影'
       Press-ToolButton '開始錄影'
     }else{Press-ToolButton '停止並儲存影片'}

@@ -124,6 +124,8 @@ function loadDedicatedApp(slug) {
   // Partial speech indicator updates footer without wiping previous rows
   g.reply({st: 'rec', tx: '新宿駅'}, 0);
   assert(g.model.line4.text.includes('正在聽取'));
+  assert.equal(g.model.line0.text,'新宿駅');
+  assert.equal(g.model.line2.text,'');
 
   // Sentence 1 translated
   g.reply({
@@ -138,8 +140,14 @@ function loadDedicatedApp(slug) {
   assert.equal(g.model.line1.text, '請問新宿車站在哪裡');
 
   // Survives 2 minutes (120,000 ms) of empty quiet timeouts without dropping out!
-  g.advance(400);
+  g.advance(1400);
   assert.equal(g.last.kind, 'writepad');
+  g.reply({st:'rec',tx:'次の電車'},0);
+  assert.equal(g.model.line0.text,'次の電車');
+  assert.equal(g.model.line2.text,'請問新宿車站在哪裡');
+  assert.match(g.model.line4.text,/前句/);
+  g.reply({_err:'empty'});g.advance(1200);
+  assert.equal(g.model.line0.text,'新宿駅はどこですか');
   for (let q = 0; q < 4; q++) {
     g.advance(30000);
     g.reply({_err: 'empty'});

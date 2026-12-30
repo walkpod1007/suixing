@@ -51,7 +51,7 @@ final class MovieAlbum {
     try{
       ContentValues meta=new ContentValues();
       meta.put(MediaStore.Video.Media.DISPLAY_NAME,"Suixing-"+file.getName());
-      meta.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");
+      meta.put(MediaStore.Video.Media.MIME_TYPE,LensFilm.mode(file).mime);
       meta.put(MediaStore.Video.Media.RELATIVE_PATH,PATH);
       meta.put(MediaStore.Video.Media.DATE_TAKEN,file.lastModified());
       meta.put(MediaStore.Video.Media.IS_PENDING,1);

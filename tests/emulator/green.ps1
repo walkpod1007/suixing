@@ -23,11 +23,11 @@ function Stop-MovieHome {
 $null=Read-FieldEndpoint 'movie_reset'
 Start-ToolUI '3'
 Get-FieldScreen 'home'
-Press-ToolButton '開始綠幕錄影'
+Press-ToolButton '開始透明錄影'
 Assert-FieldTest ((Read-FieldEndpoint 'movie_status') -match 'idle_0') 'not recording before first approval'
 Press-ToolButton '取消'
 Assert-FieldTest ((Read-FieldEndpoint 'movie_status') -match 'idle_0') 'cancel leaves recorder off'
-Press-ToolButton '開始綠幕錄影'
+Press-ToolButton '開始透明錄影'
 Press-ToolButton '開始錄影'
 Start-Sleep -Milliseconds 420
 Assert-FieldTest ((Read-FieldEndpoint 'movie_status') -match 'record_0') 'start from home, never replay old answers'
@@ -72,16 +72,28 @@ try{
 Stop-MovieHome
 Wait-FieldMovie 1
 Assert-FieldTest ((Read-FieldEndpoint 'movie_receipt') -match 'value=same') 'album receipt still points at this private copy, no duplicate publish'
-Get-FieldMovie 'home-green'
+Get-FieldMovie 'home-alpha' 'mov'
 Get-FieldScreen 'saved'
-$file=Invoke-AvdCommand @('shell','ls','-1t','/sdcard/Movies/隨行')|Where-Object {$_ -match '^Suixing-green_[0-9]{13}_[a-f0-9]{8}\.mp4$'}|Select-Object -First 1
+$file=Invoke-AvdCommand @('shell','ls','-1t','/sdcard/Movies/隨行')|Where-Object {$_ -match '^Suixing-alpha_[0-9]{13}_[a-f0-9]{8}\.mov$'}|Select-Object -First 1
 if(!$file){throw 'Missing Movies/隨行 album file'}
-& $Adb -s $Serial exec-out cat "/sdcard/Movies/隨行/$file" > "$Screens\album-green.mp4"
-Assert-FieldTest ((Get-FileHash "$Screens\home-green.mp4").Hash -ceq (Get-FileHash "$Screens\album-green.mp4").Hash) 'gallery matches private replay byte for byte'
+Invoke-AvdCommand @('pull',"/sdcard/Movies/隨行/$file","$Screens\album-alpha.mov") | Out-Null
+Assert-FieldTest ((Get-FileHash "$Screens\home-alpha.mov").Hash -ceq (Get-FileHash "$Screens\album-alpha.mov").Hash) 'gallery matches private replay byte for byte'
 $rows=Invoke-AvdCommand @('shell','content','query','--uri','content://media/external/video/media','--projection','_display_name:is_pending:relative_path:mime_type')
-Assert-FieldTest ($rows -match ([regex]::Escape($file)+'.*is_pending=0.*Movies/隨行/.*video/mp4')) 'system media library indexes the finished video'
+Assert-FieldTest ($rows -match ([regex]::Escape($file)+'.*is_pending=0.*Movies/隨行/.*video/quicktime')) 'system media library indexes the finished video'
 Press-ToolButton '我的影片'
 Get-FieldScreen 'library'
+Press-ToolButton '預覽' 1
+Assert-FieldTest ((Get-ToolTree).OuterXml.Contains('格紋預覽')) 'alpha player defaults to transparent checkerboard'
+Press-ToolButton '切換底色'
+Assert-FieldTest ((Get-ToolTree).OuterXml.Contains('深色預覽')) 'dark preview'
+Press-ToolButton '切換底色'
+Assert-FieldTest ((Get-ToolTree).OuterXml.Contains('淺色預覽')) 'light preview'
+Press-ToolButton '重播'
+Press-ToolButton '完成'
+Test-FieldMovieExport 'home-alpha' '透明綠字' 'mov'
+Invoke-AvdCommand @('shell','input','swipe','516','560','516','1720','360')|Out-Null
+Start-Sleep -Milliseconds 600
+Press-ToolButton '白字綠幕'
 Press-ToolButton '製作 10 秒示範影片'
 Wait-FieldMovie 2
 Get-FieldMovie 'green-demo'
@@ -91,7 +103,7 @@ Wait-FieldMovie 3
 Get-FieldMovie 'black-demo'
 Invoke-AvdCommand @('shell','input','keyevent','KEYCODE_BACK')|Out-Null
 Start-Sleep -Milliseconds 480
-Press-ToolButton '開始綠幕錄影'
+Press-ToolButton '開始透明錄影'
 Assert-FieldTest ((Read-FieldEndpoint 'movie_status') -match 'record_0') 'a later tap starts immediately'
 Stop-MovieHome
 Wait-FieldMovie 3
